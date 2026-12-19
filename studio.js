@@ -75,22 +75,32 @@
   }
 
   /* ---------- router ---------- */
+  function syncToolTabs(v) {
+    var scam = v === 'scam';
+    var sb = $('mode-school-btn'), scb = $('mode-scam-btn');
+    if (sb) { sb.classList.toggle('is-active', !scam); sb.setAttribute('aria-selected', !scam ? 'true' : 'false'); }
+    if (scb) { scb.classList.toggle('is-active', scam); scb.setAttribute('aria-selected', scam ? 'true' : 'false'); }
+    var h1 = $('dash-title');
+    if (h1) h1.textContent = scam ? 'Check a coaching offer before you pay.' : 'Coaching near you, within your budget.';
+  }
   function showView(v) {
-    // Two pages: #dashboard = first page (location + budget ONLY);
-    // #results = second page (map + centres + your month + AI below).
+    // #dashboard = finder start (place + budget + what for);
+    // #results = finder page 2 (map + centres + your month + AI helper);
+    // #scam = Scam Finder; #plan = results scrolled to "your month".
     var home = v === 'dashboard';
-    var fg = $('first-grid'), rc = $('results-card');
+    var scam = v === 'scam';
+    var resultsPage = !home && !scam;
+    var fg = $('first-grid'), rc = $('results-card'), whyCard = document.querySelector('.why-card');
     if (fg) fg.hidden = !home;
-    if (rc) rc.hidden = home;
-    var frames = document.querySelector('.mode-frames');
-    if (frames) frames.hidden = !home;
+    if (whyCard) whyCard.hidden = !home;
+    if (rc) rc.hidden = !resultsPage;
+    var planPanel = document.querySelector('[data-view-panel="plan"]');
+    if (planPanel) planPanel.hidden = !resultsPage;
+    var methodPanel = document.querySelector('[data-view-panel="method"]');
+    if (methodPanel) methodPanel.hidden = v !== 'method';
     var scamPanel = document.querySelector('[data-view-panel="scam"]');
-    if (scamPanel) scamPanel.hidden = v !== 'scam';
-    var resultsPage = !home && v !== 'scam';
-    ['plan', 'method'].forEach(function (name) {
-      var p = document.querySelector('[data-view-panel="' + name + '"]');
-      if (p) p.hidden = !resultsPage;
-    });
+    if (scamPanel) scamPanel.hidden = !scam;
+    syncToolTabs(v);
     if (v === 'plan') renderPlan();
     if (v === 'coach') renderCoachContext();
     if (v === 'scam') { renderScamChecklist(); renderScamTally(); restoreScamFee(); restoreScamOffer(); }
@@ -123,7 +133,7 @@
   var gotoBtn = $('goto-results-btn');
   if (gotoBtn) gotoBtn.addEventListener('click', function () {
     if (state.place) goResultsPage();
-    else { setStatus('First tell us where you are — type a place above or tap Use my location.'); $('place-input').focus(); }
+    else { setStatus('Pick a place first — type your area or tap a city chip.'); $('place-input').focus(); }
   });
   function route() {
     var h = (location.hash || '#dashboard').replace('#', '');
@@ -274,7 +284,6 @@
         '<span class="verdict ' + v.cls + '" data-verdict>' + esc(v.text) + '</span>' +
         '<button class="row-btn' + (isShortlisted(c.id) ? ' is-shortlisted' : '') + '" type="button" data-toggle-shortlist="' + esc(c.id) + '" aria-pressed="' + (isShortlisted(c.id) ? 'true' : 'false') + '">' + (isShortlisted(c.id) ? 'Shortlisted' : 'Shortlist') + '</button>' +
         '</div>' +
-        '<p class="fee-note">Fee not on the map? Type the fee you were actually quoted. It stays in this browser.</p>' +
         '</article>';
     }).join('');
     list.querySelectorAll('[data-fee-input]').forEach(function (input) {
@@ -284,6 +293,7 @@
         if (isNum(v) && v >= 0) fees[id] = Math.round(v); else delete fees[id];
         saveJSON(LS_FEES, fees);
         updateShortlistSnapshots();
+        renderPlan();
         if (state.sort === 'fee-asc' || state.sort === 'fee-desc') { renderResults(); return; }
         var card = input.closest('.centre-card');
         var vd = card.querySelector('[data-verdict]');
@@ -313,6 +323,7 @@
     saveJSON(LS_SHORTLIST, shortlist);
     updateShortlistPill();
     renderResults();
+    renderPlan();
   }
   function updateShortlistSnapshots() {
     // keep saved snapshots' distances fresh if the centre is in current results
@@ -335,6 +346,7 @@
     updateMap(place, state.radiusKm);
     hideError();
     renderResults();
+    renderPlan();
     scheduleAiAnalysis();
     var navigate = state.userInitiated;
     state.userInitiated = false;
@@ -566,8 +578,8 @@
     $('budget-slider').value = Math.min(monthly, 20000);
     $('period-suffix').textContent = state.period === 'yearly' ? '/ year' : '/ month';
     $('budget-equivalent').textContent = state.period === 'yearly'
-      ? 'That is ' + fmtINR(monthly) + ' a month.'
-      : 'That is ' + fmtINR(monthly * 12) + ' a year.';
+      ? '= ' + fmtINR(monthly) + ' a month'
+      : '= ' + fmtINR(monthly * 12) + ' a year';
     var mBtn = $('period-monthly'), yBtn = $('period-yearly');
     mBtn.classList.toggle('is-active', state.period === 'monthly');
     yBtn.classList.toggle('is-active', state.period === 'yearly');
@@ -585,6 +597,7 @@
     saveJSON(LS_BUDGET, state.budget);
     syncBudgetDisplay();
     renderResults();
+    renderPlan();
     scheduleAiAnalysis();
   }
   $('period-monthly').addEventListener('click', function () { state.period = 'monthly'; syncBudgetDisplay(); });
@@ -1003,14 +1016,14 @@
 
   /* ---------- Scam Finder checklist (student-entered ticks only) ---------- */
   var SCAM_ITEMS = [
-    'They asked me to pay the full year — or a large advance — before classes started',
-    'No receipt or enrolment slip after I paid anything',
-    'Someone promised me guaranteed marks, a rank or selection',
-    'The fee went up after I paid the deposit',
-    'They pushed me to enrol the same day ("discount ends today")',
-    'No fixed address I could visit — classes in a random hall or home',
-    'The phone number I was given does not work, or changed twice',
-    'I could not find the centre by name on a map, or its photos look copied'
+    'Asked for full-year fee or big advance before classes',
+    'No receipt or enrolment slip after paying',
+    'Promised guaranteed marks, rank or selection',
+    'Fee went up after I paid the deposit',
+    'Pushed me to join the same day ("discount ends today")',
+    'No fixed address I could visit',
+    'Phone number does not work or kept changing',
+    'Could not find the centre by name on a map'
   ];
   var LS_SCAM = 'feefit_scam_v1', LS_SCAM_FEE = 'feefit_scam_fee_v1';
   var scamTicks = loadJSON(LS_SCAM, []);
@@ -1040,10 +1053,10 @@
     var el = $('scam-tally'); if (!el) return;
     var n = scamTicks.length;
     var txt;
-    if (n === 0) txt = 'You ticked 0 red flags. Still ask for a trial class, a receipt and a written fee list before paying anything.';
-    else if (n < 3) txt = 'You ticked ' + n + ' red flag' + (n === 1 ? '' : 's') + ' — from your ticks alone. Ask for receipts and a trial class before paying anything.';
-    else txt = 'You ticked ' + n + ' red flags. Slow down: show a parent or teacher before you pay, and never pay a large advance.';
-    el.textContent = txt + ' FeeFit counts only what you ticked — it cannot judge any centre.';
+    if (n === 0) txt = 'No flags ticked yet.';
+    else if (n < 3) txt = n + ' flag' + (n === 1 ? '' : 's') + ' ticked — ask for receipts and a trial class.';
+    else txt = n + ' flags ticked — slow down, show a parent before paying.';
+    el.textContent = txt;
   }
   function restoreScamFee() {
     var el = $('scam-fee'); if (!el) return;
@@ -1237,8 +1250,12 @@
 
   var schoolBtn = $('mode-school-btn');
   if (schoolBtn) schoolBtn.addEventListener('click', function () {
-    var pi = $('place-input'); if (pi) { pi.focus(); pi.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    if (location.hash === '#dashboard' || location.hash === '' || location.hash === '#') window.scrollTo({ top: 0, behavior: 'smooth' });
+    else location.hash = 'dashboard';
   });
   var scamModeBtn = $('mode-scam-btn');
-  if (scamModeBtn) scamModeBtn.addEventListener('click', function () { location.hash = 'scam'; });
+  if (scamModeBtn) scamModeBtn.addEventListener('click', function () {
+    if (location.hash === '#scam') showView('scam');
+    else location.hash = 'scam';
+  });
 })();
