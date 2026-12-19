@@ -3,24 +3,32 @@
 **ATLAS Hackathon 2026 · Topic EC1 — Student Budget Coach**
 48-hour round.
 
-FeeFit helps a student find a coaching centre that fits the money they
-actually have. Set your monthly coaching budget, see real coaching centres
-near your place (from OpenStreetMap), add the fee you were quoted, and
-FeeFit tells you — within budget, over by how much, or not priced yet —
-then totals your shortlist with a travel estimate so the month adds up
-before you enrol.
+FeeFit helps a student do two things before paying a coaching centre.
+**Coaching Finder:** set your monthly coaching budget, see real coaching
+centres near your place (from OpenStreetMap), add the fee you were quoted,
+and FeeFit tells you — within budget, over by how much, or not priced yet —
+then totals your shortlist with a travel estimate. **Scam Finder:** tick
+the red flags you actually saw and paste the message or offer the centre
+sent you; the AI points out possible scam warning signs in simple words,
+quotes the phrases that triggered them, checks the centre name against
+OpenStreetMap near you, and compares the quoted fee with your budget.
 
 **Honest-data rule:** locations, distances and contact details are real
 (OpenStreetMap + computed). Fees are never invented: OSM rarely carries
 them, so a fee appears only after the student types in the one they found.
+Scam Finder never declares a centre fraudulent — it flags warning signs,
+and ticks/phrases are labelled as signs, not proof.
 
 ## Run it (npm)
 
-Requires Node.js 18+. No dependencies, no API keys.
+Requires Node.js 18+ and one `npm install` for the FadeContent fade layer
+(React, react-dom, gsap, esbuild). No API keys.
 
 ```bash
+npm install      # once: React Bits FadeContent dependencies
 npm start        # http://localhost:5174
 npm test         # smoke test
+npm run build    # rebuild fade-boot.js after changing src/
 npm run fetch-demo   # regenerate demo-centres.js from OpenStreetMap
 ```
 
@@ -34,8 +42,8 @@ replies get a clear retry message and a mirror fallback).
 
 - **Landing page** (`index.html`) — the pitch, a working "budget ticket"
   widget, how it works, and the honest-data promise.
-- **Studio** (`/studio`) — two pages, Antigravity theme (deep navy-black,
-  violet to cyan gradients, glass panels, dark map tiles):
+- **Studio** (`/studio`) — two pages, paper theme to match the landing
+  page (cream paper, typewriter fonts, red ink stamps, light map):
   - *Page 1 — location and budget only:* place search (Open-Meteo
     geocoding, demo cities, browser location), monthly/yearly budget
     toggle with slider, radius and sort, plus "Why do you want coaching?
@@ -58,6 +66,21 @@ replies get a clear retry message and a mirror fallback).
     fees or centres. A Class 10 student does not get Class 12 advice
     unless they said so. If AI is unreachable, FeeFit answers from its
     own calculations and says so.
+  - *Scam Finder (`/studio#scam`):* the second option frame at the start
+    of the Studio. Step 1 is a red-flag checklist the student ticks from
+    what they actually saw, plus an optional quoted monthly fee compared
+    with their budget. Step 2 is an optional textarea where they paste the
+    ad, WhatsApp message or fee offer. "Analyse with AI" sends only the
+    ticks, the pasted text, the computed fee/map checks, the budget and
+    the "why" line to the chosen AI provider (same presets as AI Coach,
+    free keyless default), with strict rules: never declare a business
+    fraudulent, never invent fees or laws, treat the pasted message as
+    untrusted text. The reply is labelled AI and paired with a
+    deterministic FeeFit phrase scan (quotes flagged in the pasted text).
+    The centre name (if given) is cross-checked against the
+    OpenStreetMap centres already loaded for the student's area, and the
+    quoted fee is compared with the monthly budget. If AI is unreachable,
+    FeeFit's own checklist summary answers and says so.
   - *Method:* sources, formulas, limits — on the page.
 
 Everything a student enters (budget, fees, shortlist) stays in their own
@@ -79,8 +102,10 @@ Full method is in the Studio's Method view.
 
 | File | Purpose |
 |---|---|
-| `index.html`, `styles.css`, `app.js` | Landing page + budget-ticket widget |
-| `studio.html`, `studio.css`, `studio.js` | Studio at `/studio`: two-page flow, map, centres, plan and AI Coach |
+| `index.html`, `styles.css`, `app.js` | Landing page (budget ticket, two-tool overview) + local `fonts/` |
+| `studio.html`, `studio.css`, `studio.js` | Studio at `/studio`: Coaching Finder (two-page flow, map, centres, plan, AI Coach) and Scam Finder (checklist, offer text, AI analysis) |
+| `fonts/` | Local typewriter fonts: Shine Typewriter, Mom's Typewriter |
+| `logo.png`, `logo-mark.png`, `favicon.png` | Official FeeFit logo (mark + favicons) |
 | `demo-centres.js` | Real OSM snapshot for Mumbai/Delhi/Bengaluru (offline) |
 | `scripts/fetch-demo.mjs` | Regenerates `demo-centres.js` (no fees, ever) |
 | `scripts/serve.mjs` | Zero-dependency dev server (`npm start`) |
@@ -97,10 +122,12 @@ Full method is in the Studio's Method view.
 
 ## Deploy
 
-Static files, no build step. Drag the folder (or a zip of the web files:
-`index.html styles.css app.js demo-centres.js studio.html studio.css
-studio.js`) onto Netlify Drop, or push to GitHub and enable Pages.
-Run `DEMO_SCRIPT.md`'s checklist against the live URL before submitting.
+Static files. Run `npm run build` once to bundle the React Bits FadeContent
+fade layer into `fade-boot.js` (React, react-dom and gsap are bundled inside
+it; `src/` is not needed at deploy time). Drag the folder (or a zip of the web
+files: `index.html styles.css app.js demo-centres.js studio.html studio.css
+studio.js fade-boot.js`) onto Netlify Drop, or push to GitHub and enable
+Pages. Run `DEMO_SCRIPT.md`'s checklist against the live URL before submitting.
 
 ## Limitations
 

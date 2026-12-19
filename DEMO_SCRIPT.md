@@ -24,11 +24,22 @@ three demo cities; live search needs internet.
    Open Shortlist & plan: fees + travel estimate vs budget, over/under in
    plain numbers. Change "class days per month" — the total moves.
    Set a savings goal (admission fee) → months-to-goal appears.
-4. **A live place (2:15–2:45).** Search your own area (or a second demo
+4. **A live place (2:15–2:40).** Search your own area (or a second demo
    city, Delhi). Results fetch live from OpenStreetMap; if the public
    server is busy, say so — the app shows a retry, demo cities keep
    working. That honesty is a feature, point at it.
-5. **Method close (2:45–3:00).** Method view: sources, formulas, limits.
+5. **Scam Finder with AI (2:40–3:15).** Back to the start, choose Scam
+   Finder. Tick a couple of red flags, tap "Try an example offer" (or
+   paste a real message), add a quoted fee → the fee verdict compares it
+   with the budget. Press "Analyse with AI": FeeFit's phrase scan quotes
+   the pressure lines ("result guaranteed", "pay today", "cash"), the AI
+   explains the warning signs in simple words and lists questions to ask
+   the centre. Say plainly: "It flags warning signs — it never calls a
+   centre a scam." With a personal key (TokenHarbor free DeepSeek/MiMo,
+   TokenRouter, Groq, OpenRouter, Gemini) the same panel uses that
+   provider; if AI is unreachable, FeeFit's checklist summary answers and
+   says so.
+6. **Method close (3:15–3:30).** Method view: sources, formulas, limits.
    "Every number on screen is either OpenStreetMap's, computed, or typed
    by the student in front of you. Nothing else."
 

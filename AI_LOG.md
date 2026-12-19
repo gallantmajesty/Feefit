@@ -1,14 +1,18 @@
 # AI Log — FeeFit
 
 This project was built with AI assistance. This log records what was used
-and what a human decided or reviewed. No code, assets, copy or metadata
-were copied from any other project.
+and what a human decided or reviewed. Except the React Bits FadeContent
+component copied at the human's request (open source, credited above), no
+code, assets, copy or metadata were copied from any other project.
 
 ## Tools used
 
 | Tool / model | Role |
 |---|---|
 | Muse Ember 1.1 Free (Meta MSL), via OpenCode | Primary build assistant: project structure, landing page, Studio dashboard, data scripts, npm setup, README and this log. |
+| Kilo (prime-intellect/intellect-4), via Kilo CLI | Paper restyle of the Studio at the human's request: removed the Antigravity sci-fi overrides, rethemed to the landing page's paper look (cream paper, typewriter fonts, red ink stamps, light map tiles). Also added the two start option frames (School & Coaching Finder, Scam Finder) and the Scam Finder red-flag checklist at the human's request. No fees, centres or map data touched; the checklist only counts student-entered ticks. |
+| DeepSeek V4.1 Flash 1214 (Free), via OpenCode | Upgraded Scam Finder with the AI layer at the human's request ("use maximum AI"): pasted-offer textarea, deterministic phrase scan, centre-name map check, quoted-fee vs budget check, AI prompt with strict honesty guards (never declares fraud, pasted text treated as untrusted) and a labelled fallback summary. Also fixed the landing page's paper backgrounds (missing url() on CSS data URIs), wired the official logo (header, footer, favicons), applied the two downloaded typewriter fonts locally, and updated landing copy, FAQ, README and demo script for the two tools. |
+| Kilo (prime-intellect/intellect-4), via Kilo CLI | FadeContent integration on the full landing page at the human's request: copied React Bits' open-source FadeContent component (mist effect, gsap) into `src/FadeContent.jsx`, wrapped every landing section in it via `src/main.jsx` → `fade-boot.js`. Component is credited to React Bits; no fees, centres or map data touched. |
 
 ## Human decisions
 
@@ -18,6 +22,10 @@ were copied from any other project.
 - Studio layout: dashboard-first, two-box frame (left: choices, right:
   results) — specified by the human.
 - 48-hour round format confirmed by the human.
+- Studio paper restyle: the human asked for the Studio to stop looking sci-fi and match the landing page's paper look; the Antigravity overrides were removed and colours/fonts/motifs aligned to the landing page. Human-reviewed before submission.
+- Scam Finder: the human asked for two option frames at the studio start — Scam Finder and School & Coaching Finder. The checklist items and tally wording were chosen so FeeFit never labels a real centre a scam; it counts only student-entered ticks and generic advice. Human-reviewed before submission.
+- Scam Finder AI: the human asked for the Scam Finder to use AI ("maximum AI" for the hackathon). The AI read is limited to warning signs from the student's ticks, the pasted offer text, the map name check and the fee-vs-budget check; the prompt forbids declaring fraud and treats the pasted message as untrusted. The AI runs only when the student presses "Analyse with AI". Human-reviewed before submission.
+- Official logo and fonts: the human supplied the logo image and the two typewriter fonts (Shine Typewriter, Mom's Typewriter) and asked for them to be used on the site. The logo was cropped/resized locally for the header, footer and favicons; no changes were made to its artwork.
 
 ## Reference inspection (structure only)
 
@@ -64,9 +72,13 @@ session credentials were not used or embedded anywhere.
 - `npm test` (smoke test): files present, demo data integrity (3 cities,
   centres with coordinates/distances, no fee fields), both pages served
   by the dev server, traversal blocked.
+- FadeContent landing check (Playwright): all 8 landing sections wrapped in
+  `.fc-inner`, hero fades on load, sections reveal on scroll, ticket widget
+  listener still updates after React mount, no console errors.
 
 ## Statement
 
 All code and copy in this project are original work created for ATLAS 2026
-topic EC1. Public data (OpenStreetMap under ODbL, Open-Meteo geocoding) is
-used under its terms and credited on the page and in the README.
+topic EC1, except the React Bits FadeContent component (open source,
+credited in Tools used). Public data (OpenStreetMap under ODbL, Open-Meteo
+geocoding) is used under its terms and credited on the page and in the README.
