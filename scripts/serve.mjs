@@ -22,7 +22,8 @@ const MIME = {
 const server = createServer(async (req, res) => {
   try {
     const urlPath = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
-    const rel = urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, '');
+    let rel = urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, '');
+    if (rel === 'studio') rel = 'studio.html'; // clean app route: /studio
     const filePath = path.join(root, rel);
     if (!filePath.startsWith(root + path.sep) && filePath !== root) {
       res.writeHead(403, { 'Content-Type': 'text/plain' }).end('Forbidden');

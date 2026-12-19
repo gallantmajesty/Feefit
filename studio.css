@@ -59,6 +59,8 @@ body{background:#f5f5f2;color:#23231f}
 .studio-input.inline-input{width:170px;display:inline-block;margin-left:8px}
 
 .goto-results-btn{margin-top:20px;width:100%;justify-content:center}
+.why-input{font-size:1.02rem;min-height:52px}
+.why-chips{margin-top:12px}
 .back-btn{margin:0 0 6px;padding-left:0}
 /* results: map left, list right */
 .results-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:16px}

@@ -9,7 +9,7 @@
   ];
   var LS_FEES = 'feefit_fees_v1', LS_SHORTLIST = 'feefit_shortlist_v1',
       LS_BUDGET = 'feefit_budget_v1', LS_CACHE = 'feefit_cache_v1', LS_PLAN = 'feefit_plan_v1',
-      LS_AI = 'feefit_ai_v1';
+      LS_AI = 'feefit_ai_v1', LS_WHY = 'feefit_why_v1';
 
   function $(id) { return document.getElementById(id); }
   function isNum(v) { return typeof v === 'number' && isFinite(v); }
@@ -173,7 +173,7 @@
       .addTo(markerLayer);
     (centres || []).forEach(function (c, i) {
       var v = verdictFor(c);
-      var feeTxt = isNum(fees[c.id]) ? fmtINR(fees[c.id]) + '/month — ' + v.text : 'Fee not added yet';
+      var feeTxt = isNum(fees[c.id]) ? fmtINR(fees[c.id]) + '/month — ' + v.text : 'Add fee to compare';
       var html = '<strong>' + (i + 1) + '. ' + esc(c.name) + '</strong><br>' + fmtKm(c.distanceKm) + ' away<br>' + esc(feeTxt) +
         '<br><a href="https://www.google.com/maps/search/?api=1&amp;query=' + c.lat + ',' + c.lon + '" target="_blank" rel="noopener noreferrer">Directions ↗</a>';
       var mk = L.marker([c.lat, c.lon], { icon: pinIcon(String(i + 1)) }).bindPopup(html);
@@ -199,17 +199,23 @@
   /* ---------- results rendering ---------- */
   function verdictFor(centre) {
     var fee = fees[centre.id];
-    if (!isNum(fee)) return { cls: '', text: 'Fee not added yet' };
+    if (!isNum(fee)) return { cls: '', text: 'Add fee to compare' };
     if (fee <= state.budget) return { cls: 'is-within', text: 'Within budget' };
     return { cls: 'is-over', text: fmtINR(fee - state.budget) + ' over' };
   }
   function sortedCentres() {
     var list = state.centres.slice();
-    if (state.sort === 'fee') {
+    if (state.sort === 'fee' || state.sort === 'fee-asc') {
       list.sort(function (a, b) {
         var fa = isNum(fees[a.id]) ? fees[a.id] : Infinity;
         var fb = isNum(fees[b.id]) ? fees[b.id] : Infinity;
         return fa - fb || a.distanceKm - b.distanceKm;
+      });
+    } else if (state.sort === 'fee-desc') {
+      list.sort(function (a, b) {
+        var fa = isNum(fees[a.id]) ? fees[a.id] : -Infinity;
+        var fb = isNum(fees[b.id]) ? fees[b.id] : -Infinity;
+        return fb - fa || a.distanceKm - b.distanceKm;
       });
     } else if (state.sort === 'contact') {
       list.sort(function (a, b) {
@@ -615,7 +621,7 @@
         var fee = fees[c.id];
         return '<article class="plan-item"><div class="centre-top"><div><h3>' + esc(c.name) + '</h3>' +
           '<p class="centre-meta">' + fmtKm(c.distanceKm) + ' away' + (c.address ? ' · ' + esc(c.address) : '') + '</p></div>' +
-          '<span class="centre-dist">' + (isNum(fee) ? fmtINR(fee) + '<small style="font-size:.75rem;color:var(--muted)"> /mo</small>' : '<span style="font-size:.9rem;color:var(--muted)">fee not added</span>') + '</span></div>' +
+          '<span class="centre-dist">' + (isNum(fee) ? fmtINR(fee) + '<small style="font-size:.75rem;color:var(--muted)"> /mo</small>' : '<span style="font-size:.9rem;color:var(--muted)">no fee typed yet</span>') + '</span></div>' +
           '<div class="centre-links">' +
           (isNum(fee) ? '<span>Travel est. ' + fmtINR(travelEstimate(c)) + '/mo</span>' : '<span>Add its fee on the Dashboard to count it here.</span>') +
           ' <button class="row-btn" type="button" data-remove-shortlist="' + esc(c.id) + '">Remove</button></div></article>';
@@ -674,6 +680,7 @@
   var AI_URL = 'https://text.pollinations.ai/';
   function planContextText() {
     var lines = [];
+    if (whyValue()) lines.push('Why the student wants coaching (their words): ' + whyValue());
     lines.push('Student monthly coaching budget: ' + fmtINR(state.budget));
     lines.push('Assumptions: ' + planOpts.trips + ' class days/month, travel estimate ' + fmtINR(planOpts.perKm) + ' per km one-way (round trip counted).');
     if (planOpts.goal > 0) lines.push('Savings goal: ' + fmtINR(planOpts.goal));
@@ -753,6 +760,7 @@
   function resultsContextText() {
     var lines = [];
     lines.push('Place searched: ' + (state.place ? state.place.name : 'none yet') + ' · radius ' + state.radiusKm + ' km · budget ' + fmtINR(state.budget));
+    if (whyValue()) lines.push('Why the student wants coaching (their words): ' + whyValue() + ' — recommend only centres/levels that fit this; a Class 10 student does not need Class 12 (JEE/NEET) advice unless they said so.');
     if (state.place && state.centres.length) {
       lines.push('Mapped centres (nearest first, up to 8):');
       sortedCentres().slice(0, 8).forEach(function (c) {
@@ -932,14 +940,34 @@
   }
   function scheduleAiAnalysis() {
     if (!state.place || !state.centres.length) return;
-    var sig = state.place.name + '|' + state.centres.length + '|' + state.budget + '|' + state.radiusKm + '|' + state.sort;
+    var sig = state.place.name + '|' + state.centres.length + '|' + state.budget + '|' + state.radiusKm + '|' + state.sort + '|' + whyValue();
     if (sig === aiSchedSig) return;
     aiSchedSig = sig;
     clearTimeout(aiSchedTimer);
     aiSchedTimer = setTimeout(runAiAnalysis, 1000);
   }
 
+  /* ---------- why do you want coaching (student's words -> AI context) ---------- */
+  function whyValue() {
+    var el = $('why-input');
+    return el ? el.value.trim() : '';
+  }
+  function saveWhy() {
+    saveJSON(LS_WHY, whyValue());
+    scheduleAiAnalysis();
+  }
+  $('why-input').addEventListener('change', saveWhy);
+  $('why-input').addEventListener('input', function () { saveJSON(LS_WHY, this.value.trim()); });
+  document.querySelectorAll('[data-why]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      $('why-input').value = b.getAttribute('data-why');
+      saveWhy();
+      document.querySelectorAll('[data-why]').forEach(function (x) { x.classList.toggle('is-active', x === b); });
+    });
+  });
+
   /* ---------- init ---------- */
+  $('why-input').value = loadJSON(LS_WHY, '');
   $('ai-preset').value = aiSettings.preset || 'pollinations';
   $('ai-endpoint').value = aiSettings.endpoint || '';
   $('ai-model').value = aiSettings.model || '';
