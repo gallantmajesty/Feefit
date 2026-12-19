@@ -28,13 +28,284 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 ));
 
+// node_modules/scheduler/cjs/scheduler.development.js
+var require_scheduler_development = __commonJS({
+  "node_modules/scheduler/cjs/scheduler.development.js"(exports) {
+    "use strict";
+    (function() {
+      function performWorkUntilDeadline() {
+        needsPaint = false;
+        if (isMessageLoopRunning) {
+          var currentTime = exports.unstable_now();
+          startTime = currentTime;
+          var hasMoreWork = true;
+          try {
+            a: {
+              isHostCallbackScheduled = false;
+              isHostTimeoutScheduled && (isHostTimeoutScheduled = false, localClearTimeout(taskTimeoutID), taskTimeoutID = -1);
+              isPerformingWork = true;
+              var previousPriorityLevel = currentPriorityLevel;
+              try {
+                b: {
+                  advanceTimers(currentTime);
+                  for (currentTask = peek(taskQueue); null !== currentTask && !(currentTask.expirationTime > currentTime && shouldYieldToHost()); ) {
+                    var callback = currentTask.callback;
+                    if ("function" === typeof callback) {
+                      currentTask.callback = null;
+                      currentPriorityLevel = currentTask.priorityLevel;
+                      var continuationCallback = callback(
+                        currentTask.expirationTime <= currentTime
+                      );
+                      currentTime = exports.unstable_now();
+                      if ("function" === typeof continuationCallback) {
+                        currentTask.callback = continuationCallback;
+                        advanceTimers(currentTime);
+                        hasMoreWork = true;
+                        break b;
+                      }
+                      currentTask === peek(taskQueue) && pop(taskQueue);
+                      advanceTimers(currentTime);
+                    } else pop(taskQueue);
+                    currentTask = peek(taskQueue);
+                  }
+                  if (null !== currentTask) hasMoreWork = true;
+                  else {
+                    var firstTimer = peek(timerQueue);
+                    null !== firstTimer && requestHostTimeout(
+                      handleTimeout,
+                      firstTimer.startTime - currentTime
+                    );
+                    hasMoreWork = false;
+                  }
+                }
+                break a;
+              } finally {
+                currentTask = null, currentPriorityLevel = previousPriorityLevel, isPerformingWork = false;
+              }
+              hasMoreWork = void 0;
+            }
+          } finally {
+            hasMoreWork ? schedulePerformWorkUntilDeadline() : isMessageLoopRunning = false;
+          }
+        }
+      }
+      function push(heap, node) {
+        var index = heap.length;
+        heap.push(node);
+        a: for (; 0 < index; ) {
+          var parentIndex = index - 1 >>> 1, parent = heap[parentIndex];
+          if (0 < compare(parent, node))
+            heap[parentIndex] = node, heap[index] = parent, index = parentIndex;
+          else break a;
+        }
+      }
+      function peek(heap) {
+        return 0 === heap.length ? null : heap[0];
+      }
+      function pop(heap) {
+        if (0 === heap.length) return null;
+        var first = heap[0], last = heap.pop();
+        if (last !== first) {
+          heap[0] = last;
+          a: for (var index = 0, length = heap.length, halfLength = length >>> 1; index < halfLength; ) {
+            var leftIndex = 2 * (index + 1) - 1, left = heap[leftIndex], rightIndex = leftIndex + 1, right = heap[rightIndex];
+            if (0 > compare(left, last))
+              rightIndex < length && 0 > compare(right, left) ? (heap[index] = right, heap[rightIndex] = last, index = rightIndex) : (heap[index] = left, heap[leftIndex] = last, index = leftIndex);
+            else if (rightIndex < length && 0 > compare(right, last))
+              heap[index] = right, heap[rightIndex] = last, index = rightIndex;
+            else break a;
+          }
+        }
+        return first;
+      }
+      function compare(a, b) {
+        var diff = a.sortIndex - b.sortIndex;
+        return 0 !== diff ? diff : a.id - b.id;
+      }
+      function advanceTimers(currentTime) {
+        for (var timer = peek(timerQueue); null !== timer; ) {
+          if (null === timer.callback) pop(timerQueue);
+          else if (timer.startTime <= currentTime)
+            pop(timerQueue), timer.sortIndex = timer.expirationTime, push(taskQueue, timer);
+          else break;
+          timer = peek(timerQueue);
+        }
+      }
+      function handleTimeout(currentTime) {
+        isHostTimeoutScheduled = false;
+        advanceTimers(currentTime);
+        if (!isHostCallbackScheduled)
+          if (null !== peek(taskQueue))
+            isHostCallbackScheduled = true, isMessageLoopRunning || (isMessageLoopRunning = true, schedulePerformWorkUntilDeadline());
+          else {
+            var firstTimer = peek(timerQueue);
+            null !== firstTimer && requestHostTimeout(
+              handleTimeout,
+              firstTimer.startTime - currentTime
+            );
+          }
+      }
+      function shouldYieldToHost() {
+        return needsPaint ? true : exports.unstable_now() - startTime < frameInterval ? false : true;
+      }
+      function requestHostTimeout(callback, ms) {
+        taskTimeoutID = localSetTimeout(function() {
+          callback(exports.unstable_now());
+        }, ms);
+      }
+      "undefined" !== typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ && "function" === typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart(Error());
+      exports.unstable_now = void 0;
+      if ("object" === typeof performance && "function" === typeof performance.now) {
+        var localPerformance = performance;
+        exports.unstable_now = function() {
+          return localPerformance.now();
+        };
+      } else {
+        var localDate = Date, initialTime = localDate.now();
+        exports.unstable_now = function() {
+          return localDate.now() - initialTime;
+        };
+      }
+      var taskQueue = [], timerQueue = [], taskIdCounter = 1, currentTask = null, currentPriorityLevel = 3, isPerformingWork = false, isHostCallbackScheduled = false, isHostTimeoutScheduled = false, needsPaint = false, localSetTimeout = "function" === typeof setTimeout ? setTimeout : null, localClearTimeout = "function" === typeof clearTimeout ? clearTimeout : null, localSetImmediate = "undefined" !== typeof setImmediate ? setImmediate : null, isMessageLoopRunning = false, taskTimeoutID = -1, frameInterval = 5, startTime = -1;
+      if ("function" === typeof localSetImmediate)
+        var schedulePerformWorkUntilDeadline = function() {
+          localSetImmediate(performWorkUntilDeadline);
+        };
+      else if ("undefined" !== typeof MessageChannel) {
+        var channel = new MessageChannel(), port = channel.port2;
+        channel.port1.onmessage = performWorkUntilDeadline;
+        schedulePerformWorkUntilDeadline = function() {
+          port.postMessage(null);
+        };
+      } else
+        schedulePerformWorkUntilDeadline = function() {
+          localSetTimeout(performWorkUntilDeadline, 0);
+        };
+      exports.unstable_IdlePriority = 5;
+      exports.unstable_ImmediatePriority = 1;
+      exports.unstable_LowPriority = 4;
+      exports.unstable_NormalPriority = 3;
+      exports.unstable_Profiling = null;
+      exports.unstable_UserBlockingPriority = 2;
+      exports.unstable_cancelCallback = function(task) {
+        task.callback = null;
+      };
+      exports.unstable_forceFrameRate = function(fps) {
+        0 > fps || 125 < fps ? console.error(
+          "forceFrameRate takes a positive int between 0 and 125, forcing frame rates higher than 125 fps is not supported"
+        ) : frameInterval = 0 < fps ? Math.floor(1e3 / fps) : 5;
+      };
+      exports.unstable_getCurrentPriorityLevel = function() {
+        return currentPriorityLevel;
+      };
+      exports.unstable_next = function(eventHandler) {
+        switch (currentPriorityLevel) {
+          case 1:
+          case 2:
+          case 3:
+            var priorityLevel = 3;
+            break;
+          default:
+            priorityLevel = currentPriorityLevel;
+        }
+        var previousPriorityLevel = currentPriorityLevel;
+        currentPriorityLevel = priorityLevel;
+        try {
+          return eventHandler();
+        } finally {
+          currentPriorityLevel = previousPriorityLevel;
+        }
+      };
+      exports.unstable_requestPaint = function() {
+        needsPaint = true;
+      };
+      exports.unstable_runWithPriority = function(priorityLevel, eventHandler) {
+        switch (priorityLevel) {
+          case 1:
+          case 2:
+          case 3:
+          case 4:
+          case 5:
+            break;
+          default:
+            priorityLevel = 3;
+        }
+        var previousPriorityLevel = currentPriorityLevel;
+        currentPriorityLevel = priorityLevel;
+        try {
+          return eventHandler();
+        } finally {
+          currentPriorityLevel = previousPriorityLevel;
+        }
+      };
+      exports.unstable_scheduleCallback = function(priorityLevel, callback, options) {
+        var currentTime = exports.unstable_now();
+        "object" === typeof options && null !== options ? (options = options.delay, options = "number" === typeof options && 0 < options ? currentTime + options : currentTime) : options = currentTime;
+        switch (priorityLevel) {
+          case 1:
+            var timeout = -1;
+            break;
+          case 2:
+            timeout = 250;
+            break;
+          case 5:
+            timeout = 1073741823;
+            break;
+          case 4:
+            timeout = 1e4;
+            break;
+          default:
+            timeout = 5e3;
+        }
+        timeout = options + timeout;
+        priorityLevel = {
+          id: taskIdCounter++,
+          callback,
+          priorityLevel,
+          startTime: options,
+          expirationTime: timeout,
+          sortIndex: -1
+        };
+        options > currentTime ? (priorityLevel.sortIndex = options, push(timerQueue, priorityLevel), null === peek(taskQueue) && priorityLevel === peek(timerQueue) && (isHostTimeoutScheduled ? (localClearTimeout(taskTimeoutID), taskTimeoutID = -1) : isHostTimeoutScheduled = true, requestHostTimeout(handleTimeout, options - currentTime))) : (priorityLevel.sortIndex = timeout, push(taskQueue, priorityLevel), isHostCallbackScheduled || isPerformingWork || (isHostCallbackScheduled = true, isMessageLoopRunning || (isMessageLoopRunning = true, schedulePerformWorkUntilDeadline())));
+        return priorityLevel;
+      };
+      exports.unstable_shouldYield = shouldYieldToHost;
+      exports.unstable_wrapCallback = function(callback) {
+        var parentPriorityLevel = currentPriorityLevel;
+        return function() {
+          var previousPriorityLevel = currentPriorityLevel;
+          currentPriorityLevel = parentPriorityLevel;
+          try {
+            return callback.apply(this, arguments);
+          } finally {
+            currentPriorityLevel = previousPriorityLevel;
+          }
+        };
+      };
+      "undefined" !== typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ && "function" === typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStop && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStop(Error());
+    })();
+  }
+});
+
+// node_modules/scheduler/index.js
+var require_scheduler = __commonJS({
+  "node_modules/scheduler/index.js"(exports, module) {
+    "use strict";
+    if (false) {
+      module.exports = null;
+    } else {
+      module.exports = require_scheduler_development();
+    }
+  }
+});
+
 // node_modules/react/cjs/react.development.js
 var require_react_development = __commonJS({
   "node_modules/react/cjs/react.development.js"(exports, module) {
     "use strict";
     (function() {
       function defineDeprecationWarning(methodName, info) {
-        Object.defineProperty(Component2.prototype, methodName, {
+        Object.defineProperty(Component.prototype, methodName, {
           get: function() {
             console.warn(
               "%s(...) is deprecated in plain JavaScript React classes. %s",
@@ -59,7 +330,7 @@ var require_react_development = __commonJS({
           publicInstance
         ), didWarnStateUpdateForUnmountedComponent[warningKey] = true);
       }
-      function Component2(props, context3, updater) {
+      function Component(props, context3, updater) {
         this.props = props;
         this.context = context3;
         this.refs = emptyObject;
@@ -551,15 +822,15 @@ var require_react_development = __commonJS({
         }
       }, assign = Object.assign, emptyObject = {};
       Object.freeze(emptyObject);
-      Component2.prototype.isReactComponent = {};
-      Component2.prototype.setState = function(partialState, callback) {
+      Component.prototype.isReactComponent = {};
+      Component.prototype.setState = function(partialState, callback) {
         if ("object" !== typeof partialState && "function" !== typeof partialState && null != partialState)
           throw Error(
             "takes an object of state variables to update or a function which returns an object of state variables."
           );
         this.updater.enqueueSetState(this, partialState, callback, "setState");
       };
-      Component2.prototype.forceUpdate = function(callback) {
+      Component.prototype.forceUpdate = function(callback) {
         this.updater.enqueueForceUpdate(this, callback, "forceUpdate");
       };
       var deprecatedAPIs = {
@@ -574,10 +845,10 @@ var require_react_development = __commonJS({
       };
       for (fnName in deprecatedAPIs)
         deprecatedAPIs.hasOwnProperty(fnName) && defineDeprecationWarning(fnName, deprecatedAPIs[fnName]);
-      ComponentDummy.prototype = Component2.prototype;
+      ComponentDummy.prototype = Component.prototype;
       deprecatedAPIs = PureComponent.prototype = new ComponentDummy();
       deprecatedAPIs.constructor = PureComponent;
-      assign(deprecatedAPIs, Component2.prototype);
+      assign(deprecatedAPIs, Component.prototype);
       deprecatedAPIs.isPureReactComponent = true;
       var isArrayImpl = Array.isArray, REACT_CLIENT_REFERENCE = /* @__PURE__ */ Symbol.for("react.client.reference"), ReactSharedInternals = {
         H: null,
@@ -665,7 +936,7 @@ var require_react_development = __commonJS({
       };
       exports.Activity = REACT_ACTIVITY_TYPE;
       exports.Children = fnName;
-      exports.Component = Component2;
+      exports.Component = Component;
       exports.Fragment = REACT_FRAGMENT_TYPE;
       exports.Profiler = REACT_PROFILER_TYPE;
       exports.PureComponent = PureComponent;
@@ -1037,277 +1308,6 @@ var require_react = __commonJS({
   }
 });
 
-// node_modules/scheduler/cjs/scheduler.development.js
-var require_scheduler_development = __commonJS({
-  "node_modules/scheduler/cjs/scheduler.development.js"(exports) {
-    "use strict";
-    (function() {
-      function performWorkUntilDeadline() {
-        needsPaint = false;
-        if (isMessageLoopRunning) {
-          var currentTime = exports.unstable_now();
-          startTime = currentTime;
-          var hasMoreWork = true;
-          try {
-            a: {
-              isHostCallbackScheduled = false;
-              isHostTimeoutScheduled && (isHostTimeoutScheduled = false, localClearTimeout(taskTimeoutID), taskTimeoutID = -1);
-              isPerformingWork = true;
-              var previousPriorityLevel = currentPriorityLevel;
-              try {
-                b: {
-                  advanceTimers(currentTime);
-                  for (currentTask = peek(taskQueue); null !== currentTask && !(currentTask.expirationTime > currentTime && shouldYieldToHost()); ) {
-                    var callback = currentTask.callback;
-                    if ("function" === typeof callback) {
-                      currentTask.callback = null;
-                      currentPriorityLevel = currentTask.priorityLevel;
-                      var continuationCallback = callback(
-                        currentTask.expirationTime <= currentTime
-                      );
-                      currentTime = exports.unstable_now();
-                      if ("function" === typeof continuationCallback) {
-                        currentTask.callback = continuationCallback;
-                        advanceTimers(currentTime);
-                        hasMoreWork = true;
-                        break b;
-                      }
-                      currentTask === peek(taskQueue) && pop(taskQueue);
-                      advanceTimers(currentTime);
-                    } else pop(taskQueue);
-                    currentTask = peek(taskQueue);
-                  }
-                  if (null !== currentTask) hasMoreWork = true;
-                  else {
-                    var firstTimer = peek(timerQueue);
-                    null !== firstTimer && requestHostTimeout(
-                      handleTimeout,
-                      firstTimer.startTime - currentTime
-                    );
-                    hasMoreWork = false;
-                  }
-                }
-                break a;
-              } finally {
-                currentTask = null, currentPriorityLevel = previousPriorityLevel, isPerformingWork = false;
-              }
-              hasMoreWork = void 0;
-            }
-          } finally {
-            hasMoreWork ? schedulePerformWorkUntilDeadline() : isMessageLoopRunning = false;
-          }
-        }
-      }
-      function push(heap, node) {
-        var index = heap.length;
-        heap.push(node);
-        a: for (; 0 < index; ) {
-          var parentIndex = index - 1 >>> 1, parent = heap[parentIndex];
-          if (0 < compare(parent, node))
-            heap[parentIndex] = node, heap[index] = parent, index = parentIndex;
-          else break a;
-        }
-      }
-      function peek(heap) {
-        return 0 === heap.length ? null : heap[0];
-      }
-      function pop(heap) {
-        if (0 === heap.length) return null;
-        var first = heap[0], last = heap.pop();
-        if (last !== first) {
-          heap[0] = last;
-          a: for (var index = 0, length3 = heap.length, halfLength = length3 >>> 1; index < halfLength; ) {
-            var leftIndex = 2 * (index + 1) - 1, left = heap[leftIndex], rightIndex = leftIndex + 1, right = heap[rightIndex];
-            if (0 > compare(left, last))
-              rightIndex < length3 && 0 > compare(right, left) ? (heap[index] = right, heap[rightIndex] = last, index = rightIndex) : (heap[index] = left, heap[leftIndex] = last, index = leftIndex);
-            else if (rightIndex < length3 && 0 > compare(right, last))
-              heap[index] = right, heap[rightIndex] = last, index = rightIndex;
-            else break a;
-          }
-        }
-        return first;
-      }
-      function compare(a, b) {
-        var diff = a.sortIndex - b.sortIndex;
-        return 0 !== diff ? diff : a.id - b.id;
-      }
-      function advanceTimers(currentTime) {
-        for (var timer = peek(timerQueue); null !== timer; ) {
-          if (null === timer.callback) pop(timerQueue);
-          else if (timer.startTime <= currentTime)
-            pop(timerQueue), timer.sortIndex = timer.expirationTime, push(taskQueue, timer);
-          else break;
-          timer = peek(timerQueue);
-        }
-      }
-      function handleTimeout(currentTime) {
-        isHostTimeoutScheduled = false;
-        advanceTimers(currentTime);
-        if (!isHostCallbackScheduled)
-          if (null !== peek(taskQueue))
-            isHostCallbackScheduled = true, isMessageLoopRunning || (isMessageLoopRunning = true, schedulePerformWorkUntilDeadline());
-          else {
-            var firstTimer = peek(timerQueue);
-            null !== firstTimer && requestHostTimeout(
-              handleTimeout,
-              firstTimer.startTime - currentTime
-            );
-          }
-      }
-      function shouldYieldToHost() {
-        return needsPaint ? true : exports.unstable_now() - startTime < frameInterval ? false : true;
-      }
-      function requestHostTimeout(callback, ms) {
-        taskTimeoutID = localSetTimeout(function() {
-          callback(exports.unstable_now());
-        }, ms);
-      }
-      "undefined" !== typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ && "function" === typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart(Error());
-      exports.unstable_now = void 0;
-      if ("object" === typeof performance && "function" === typeof performance.now) {
-        var localPerformance = performance;
-        exports.unstable_now = function() {
-          return localPerformance.now();
-        };
-      } else {
-        var localDate = Date, initialTime = localDate.now();
-        exports.unstable_now = function() {
-          return localDate.now() - initialTime;
-        };
-      }
-      var taskQueue = [], timerQueue = [], taskIdCounter = 1, currentTask = null, currentPriorityLevel = 3, isPerformingWork = false, isHostCallbackScheduled = false, isHostTimeoutScheduled = false, needsPaint = false, localSetTimeout = "function" === typeof setTimeout ? setTimeout : null, localClearTimeout = "function" === typeof clearTimeout ? clearTimeout : null, localSetImmediate = "undefined" !== typeof setImmediate ? setImmediate : null, isMessageLoopRunning = false, taskTimeoutID = -1, frameInterval = 5, startTime = -1;
-      if ("function" === typeof localSetImmediate)
-        var schedulePerformWorkUntilDeadline = function() {
-          localSetImmediate(performWorkUntilDeadline);
-        };
-      else if ("undefined" !== typeof MessageChannel) {
-        var channel = new MessageChannel(), port = channel.port2;
-        channel.port1.onmessage = performWorkUntilDeadline;
-        schedulePerformWorkUntilDeadline = function() {
-          port.postMessage(null);
-        };
-      } else
-        schedulePerformWorkUntilDeadline = function() {
-          localSetTimeout(performWorkUntilDeadline, 0);
-        };
-      exports.unstable_IdlePriority = 5;
-      exports.unstable_ImmediatePriority = 1;
-      exports.unstable_LowPriority = 4;
-      exports.unstable_NormalPriority = 3;
-      exports.unstable_Profiling = null;
-      exports.unstable_UserBlockingPriority = 2;
-      exports.unstable_cancelCallback = function(task) {
-        task.callback = null;
-      };
-      exports.unstable_forceFrameRate = function(fps) {
-        0 > fps || 125 < fps ? console.error(
-          "forceFrameRate takes a positive int between 0 and 125, forcing frame rates higher than 125 fps is not supported"
-        ) : frameInterval = 0 < fps ? Math.floor(1e3 / fps) : 5;
-      };
-      exports.unstable_getCurrentPriorityLevel = function() {
-        return currentPriorityLevel;
-      };
-      exports.unstable_next = function(eventHandler) {
-        switch (currentPriorityLevel) {
-          case 1:
-          case 2:
-          case 3:
-            var priorityLevel = 3;
-            break;
-          default:
-            priorityLevel = currentPriorityLevel;
-        }
-        var previousPriorityLevel = currentPriorityLevel;
-        currentPriorityLevel = priorityLevel;
-        try {
-          return eventHandler();
-        } finally {
-          currentPriorityLevel = previousPriorityLevel;
-        }
-      };
-      exports.unstable_requestPaint = function() {
-        needsPaint = true;
-      };
-      exports.unstable_runWithPriority = function(priorityLevel, eventHandler) {
-        switch (priorityLevel) {
-          case 1:
-          case 2:
-          case 3:
-          case 4:
-          case 5:
-            break;
-          default:
-            priorityLevel = 3;
-        }
-        var previousPriorityLevel = currentPriorityLevel;
-        currentPriorityLevel = priorityLevel;
-        try {
-          return eventHandler();
-        } finally {
-          currentPriorityLevel = previousPriorityLevel;
-        }
-      };
-      exports.unstable_scheduleCallback = function(priorityLevel, callback, options) {
-        var currentTime = exports.unstable_now();
-        "object" === typeof options && null !== options ? (options = options.delay, options = "number" === typeof options && 0 < options ? currentTime + options : currentTime) : options = currentTime;
-        switch (priorityLevel) {
-          case 1:
-            var timeout = -1;
-            break;
-          case 2:
-            timeout = 250;
-            break;
-          case 5:
-            timeout = 1073741823;
-            break;
-          case 4:
-            timeout = 1e4;
-            break;
-          default:
-            timeout = 5e3;
-        }
-        timeout = options + timeout;
-        priorityLevel = {
-          id: taskIdCounter++,
-          callback,
-          priorityLevel,
-          startTime: options,
-          expirationTime: timeout,
-          sortIndex: -1
-        };
-        options > currentTime ? (priorityLevel.sortIndex = options, push(timerQueue, priorityLevel), null === peek(taskQueue) && priorityLevel === peek(timerQueue) && (isHostTimeoutScheduled ? (localClearTimeout(taskTimeoutID), taskTimeoutID = -1) : isHostTimeoutScheduled = true, requestHostTimeout(handleTimeout, options - currentTime))) : (priorityLevel.sortIndex = timeout, push(taskQueue, priorityLevel), isHostCallbackScheduled || isPerformingWork || (isHostCallbackScheduled = true, isMessageLoopRunning || (isMessageLoopRunning = true, schedulePerformWorkUntilDeadline())));
-        return priorityLevel;
-      };
-      exports.unstable_shouldYield = shouldYieldToHost;
-      exports.unstable_wrapCallback = function(callback) {
-        var parentPriorityLevel = currentPriorityLevel;
-        return function() {
-          var previousPriorityLevel = currentPriorityLevel;
-          currentPriorityLevel = parentPriorityLevel;
-          try {
-            return callback.apply(this, arguments);
-          } finally {
-            currentPriorityLevel = previousPriorityLevel;
-          }
-        };
-      };
-      "undefined" !== typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ && "function" === typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStop && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStop(Error());
-    })();
-  }
-});
-
-// node_modules/scheduler/index.js
-var require_scheduler = __commonJS({
-  "node_modules/scheduler/index.js"(exports, module) {
-    "use strict";
-    if (false) {
-      module.exports = null;
-    } else {
-      module.exports = require_scheduler_development();
-    }
-  }
-});
-
 // node_modules/react-dom/cjs/react-dom.development.js
 var require_react_dom_development = __commonJS({
   "node_modules/react-dom/cjs/react-dom.development.js"(exports) {
@@ -1643,9 +1643,9 @@ var require_react_dom_client_development = __commonJS({
       }
       function warnForMissingKey() {
       }
-      function setToSortedString(set6) {
+      function setToSortedString(set) {
         var array = [];
-        set6.forEach(function(value) {
+        set.forEach(function(value) {
           array.push(value);
         });
         return array.sort().join(", ");
@@ -2957,7 +2957,7 @@ var require_react_dom_client_development = __commonJS({
           valueField
         );
         if (!node.hasOwnProperty(valueField) && "undefined" !== typeof descriptor && "function" === typeof descriptor.get && "function" === typeof descriptor.set) {
-          var get = descriptor.get, set6 = descriptor.set;
+          var get = descriptor.get, set = descriptor.set;
           Object.defineProperty(node, valueField, {
             configurable: true,
             get: function() {
@@ -2966,7 +2966,7 @@ var require_react_dom_client_development = __commonJS({
             set: function(value) {
               checkFormFieldValueStringCoercion(value);
               currentValue = "" + value;
-              set6.call(this, value);
+              set.call(this, value);
             }
           });
           Object.defineProperty(node, valueField, {
@@ -5137,9 +5137,9 @@ var require_react_dom_client_development = __commonJS({
         this._debugHookTypes = null;
         hasBadMapPolyfill || "function" !== typeof Object.preventExtensions || Object.preventExtensions(this);
       }
-      function shouldConstruct(Component2) {
-        Component2 = Component2.prototype;
-        return !(!Component2 || !Component2.isReactComponent);
+      function shouldConstruct(Component) {
+        Component = Component.prototype;
+        return !(!Component || !Component.isReactComponent);
       }
       function createWorkInProgress(current2, pendingProps) {
         var workInProgress2 = current2.alternate;
@@ -5348,16 +5348,16 @@ var require_react_dom_client_development = __commonJS({
         var baseLength = 32 - clz32(baseIdWithLeadingBit) - 1;
         baseIdWithLeadingBit &= ~(1 << baseLength);
         index += 1;
-        var length3 = 32 - clz32(totalChildren) + baseLength;
-        if (30 < length3) {
+        var length = 32 - clz32(totalChildren) + baseLength;
+        if (30 < length) {
           var numberOfOverflowBits = baseLength - baseLength % 5;
-          length3 = (baseIdWithLeadingBit & (1 << numberOfOverflowBits) - 1).toString(32);
+          length = (baseIdWithLeadingBit & (1 << numberOfOverflowBits) - 1).toString(32);
           baseIdWithLeadingBit >>= numberOfOverflowBits;
           baseLength -= numberOfOverflowBits;
           treeContextId = 1 << 32 - clz32(totalChildren) + baseLength | index << baseLength | baseIdWithLeadingBit;
-          treeContextOverflow = length3 + workInProgress2;
+          treeContextOverflow = length + workInProgress2;
         } else
-          treeContextId = 1 << length3 | index << baseLength | baseIdWithLeadingBit, treeContextOverflow = workInProgress2;
+          treeContextId = 1 << length | index << baseLength | baseIdWithLeadingBit, treeContextOverflow = workInProgress2;
       }
       function pushMaterializedTreeId(workInProgress2) {
         warnIfNotHydrating();
@@ -7196,13 +7196,13 @@ var require_react_dom_client_development = __commonJS({
           if (!objectIs(nextDeps[i], prevDeps[i])) return false;
         return true;
       }
-      function renderWithHooks(current2, workInProgress2, Component2, props, secondArg, nextRenderLanes) {
+      function renderWithHooks(current2, workInProgress2, Component, props, secondArg, nextRenderLanes) {
         renderLanes = nextRenderLanes;
         currentlyRenderingFiber = workInProgress2;
         hookTypesDev = null !== current2 ? current2._debugHookTypes : null;
         hookTypesUpdateIndexDev = -1;
         ignorePreviousDependencies = null !== current2 && current2.type !== workInProgress2.type;
-        if ("[object AsyncFunction]" === Object.prototype.toString.call(Component2) || "[object AsyncGeneratorFunction]" === Object.prototype.toString.call(Component2))
+        if ("[object AsyncFunction]" === Object.prototype.toString.call(Component) || "[object AsyncGeneratorFunction]" === Object.prototype.toString.call(Component))
           nextRenderLanes = getComponentNameFromFiber(currentlyRenderingFiber), didWarnAboutAsyncClientComponent.has(nextRenderLanes) || (didWarnAboutAsyncClientComponent.add(nextRenderLanes), console.error(
             "%s is an async Client Component. Only Server Components can be async at the moment. This error is often caused by accidentally adding `'use client'` to a module that was originally written for the server.",
             null === nextRenderLanes ? "An unknown Component" : "<" + nextRenderLanes + ">"
@@ -7212,11 +7212,11 @@ var require_react_dom_client_development = __commonJS({
         workInProgress2.lanes = 0;
         ReactSharedInternals.H = null !== current2 && null !== current2.memoizedState ? HooksDispatcherOnUpdateInDEV : null !== hookTypesDev ? HooksDispatcherOnMountWithHookTypesInDEV : HooksDispatcherOnMountInDEV;
         shouldDoubleInvokeUserFnsInHooksDEV = nextRenderLanes = (workInProgress2.mode & StrictLegacyMode) !== NoMode;
-        var children = callComponentInDEV(Component2, props, secondArg);
+        var children = callComponentInDEV(Component, props, secondArg);
         shouldDoubleInvokeUserFnsInHooksDEV = false;
         didScheduleRenderPhaseUpdateDuringThisPass && (children = renderWithHooksAgain(
           workInProgress2,
-          Component2,
+          Component,
           props,
           secondArg
         ));
@@ -7225,7 +7225,7 @@ var require_react_dom_client_development = __commonJS({
           try {
             children = renderWithHooksAgain(
               workInProgress2,
-              Component2,
+              Component,
               props,
               secondArg
             );
@@ -7266,7 +7266,7 @@ var require_react_dom_client_development = __commonJS({
           "`use` was called from inside a try/catch block. This is not allowed and can lead to unexpected behavior. To handle errors triggered by `use`, wrap your component in a error boundary."
         )));
       }
-      function renderWithHooksAgain(workInProgress2, Component2, props, secondArg) {
+      function renderWithHooksAgain(workInProgress2, Component, props, secondArg) {
         currentlyRenderingFiber = workInProgress2;
         var numberOfReRenders = 0;
         do {
@@ -7289,7 +7289,7 @@ var require_react_dom_client_development = __commonJS({
           }
           hookTypesUpdateIndexDev = -1;
           ReactSharedInternals.H = HooksDispatcherOnRerenderInDEV;
-          children = callComponentInDEV(Component2, props, secondArg);
+          children = callComponentInDEV(Component, props, secondArg);
         } while (didScheduleRenderPhaseUpdateDuringThisPass);
         return children;
       }
@@ -8519,17 +8519,17 @@ var require_react_dom_client_development = __commonJS({
           null
         ));
       }
-      function resolveClassComponentProps(Component2, baseProps) {
+      function resolveClassComponentProps(Component, baseProps) {
         var newProps = baseProps;
         if ("ref" in baseProps) {
           newProps = {};
           for (var propName in baseProps)
             "ref" !== propName && (newProps[propName] = baseProps[propName]);
         }
-        if (Component2 = Component2.defaultProps) {
+        if (Component = Component.defaultProps) {
           newProps === baseProps && (newProps = assign({}, newProps));
-          for (var _propName in Component2)
-            void 0 === newProps[_propName] && (newProps[_propName] = Component2[_propName]);
+          for (var _propName in Component)
+            void 0 === newProps[_propName] && (newProps[_propName] = Component[_propName]);
         }
         return newProps;
       }
@@ -8767,10 +8767,10 @@ var require_react_dom_client_development = __commonJS({
           renderLanes2
         );
       }
-      function updateForwardRef(current2, workInProgress2, Component2, nextProps, renderLanes2) {
-        Component2 = Component2.render;
-        var resolvedRender = resolveTypeForHotReloading(Component2);
-        resolvedRender !== Component2 && (Component2 = resolvedRender, null !== current2 && (didReceiveUpdate = true));
+      function updateForwardRef(current2, workInProgress2, Component, nextProps, renderLanes2) {
+        Component = Component.render;
+        var resolvedRender = resolveTypeForHotReloading(Component);
+        resolvedRender !== Component && (Component = resolvedRender, null !== current2 && (didReceiveUpdate = true));
         resolvedRender = workInProgress2.ref;
         if ("ref" in nextProps) {
           var propsWithoutRef = {};
@@ -8781,7 +8781,7 @@ var require_react_dom_client_development = __commonJS({
         nextProps = renderWithHooks(
           current2,
           workInProgress2,
-          Component2,
+          Component,
           propsWithoutRef,
           resolvedRender,
           renderLanes2
@@ -8794,19 +8794,19 @@ var require_react_dom_client_development = __commonJS({
         reconcileChildren(current2, workInProgress2, nextProps, renderLanes2);
         return workInProgress2.child;
       }
-      function updateMemoComponent(current2, workInProgress2, Component2, nextProps, renderLanes2) {
+      function updateMemoComponent(current2, workInProgress2, Component, nextProps, renderLanes2) {
         if (null === current2) {
-          var type = Component2.type;
-          if ("function" === typeof type && !shouldConstruct(type) && void 0 === type.defaultProps && null === Component2.compare)
-            return Component2 = resolveTypeForHotReloading(type), workInProgress2.tag = 15, workInProgress2.type = Component2, validateFunctionComponentInDev(workInProgress2, type), updateSimpleMemoComponent(
+          var type = Component.type;
+          if ("function" === typeof type && !shouldConstruct(type) && void 0 === type.defaultProps && null === Component.compare)
+            return Component = resolveTypeForHotReloading(type), workInProgress2.tag = 15, workInProgress2.type = Component, validateFunctionComponentInDev(workInProgress2, type), updateSimpleMemoComponent(
               current2,
               workInProgress2,
-              Component2,
+              Component,
               nextProps,
               renderLanes2
             );
           current2 = createFiberFromTypeAndProps(
-            Component2.type,
+            Component.type,
             null,
             nextProps,
             workInProgress2,
@@ -8820,9 +8820,9 @@ var require_react_dom_client_development = __commonJS({
         type = current2.child;
         if (!checkScheduledUpdateOrContext(current2, renderLanes2)) {
           var prevProps = type.memoizedProps;
-          Component2 = Component2.compare;
-          Component2 = null !== Component2 ? Component2 : shallowEqual;
-          if (Component2(prevProps, nextProps) && current2.ref === workInProgress2.ref)
+          Component = Component.compare;
+          Component = null !== Component ? Component : shallowEqual;
+          if (Component(prevProps, nextProps) && current2.ref === workInProgress2.ref)
             return bailoutOnAlreadyFinishedWork(
               current2,
               workInProgress2,
@@ -8835,7 +8835,7 @@ var require_react_dom_client_development = __commonJS({
         current2.return = workInProgress2;
         return workInProgress2.child = current2;
       }
-      function updateSimpleMemoComponent(current2, workInProgress2, Component2, nextProps, renderLanes2) {
+      function updateSimpleMemoComponent(current2, workInProgress2, Component, nextProps, renderLanes2) {
         if (null !== current2) {
           var prevProps = current2.memoizedProps;
           if (shallowEqual(prevProps, nextProps) && current2.ref === workInProgress2.ref && workInProgress2.type === current2.type)
@@ -8847,7 +8847,7 @@ var require_react_dom_client_development = __commonJS({
         return updateFunctionComponent(
           current2,
           workInProgress2,
-          Component2,
+          Component,
           nextProps,
           renderLanes2
         );
@@ -9039,9 +9039,9 @@ var require_react_dom_client_development = __commonJS({
             workInProgress2.flags |= 4194816;
         }
       }
-      function updateFunctionComponent(current2, workInProgress2, Component2, nextProps, renderLanes2) {
-        if (Component2.prototype && "function" === typeof Component2.prototype.render) {
-          var componentName2 = getComponentNameFromType(Component2) || "Unknown";
+      function updateFunctionComponent(current2, workInProgress2, Component, nextProps, renderLanes2) {
+        if (Component.prototype && "function" === typeof Component.prototype.render) {
+          var componentName2 = getComponentNameFromType(Component) || "Unknown";
           didWarnAboutBadClass[componentName2] || (console.error(
             "The <%s /> component appears to have a render method, but doesn't extend React.Component. This is likely to cause errors. Change %s to extend React.Component instead.",
             componentName2,
@@ -9052,15 +9052,15 @@ var require_react_dom_client_development = __commonJS({
           workInProgress2,
           null
         );
-        null === current2 && (validateFunctionComponentInDev(workInProgress2, workInProgress2.type), Component2.contextTypes && (componentName2 = getComponentNameFromType(Component2) || "Unknown", didWarnAboutContextTypes[componentName2] || (didWarnAboutContextTypes[componentName2] = true, console.error(
+        null === current2 && (validateFunctionComponentInDev(workInProgress2, workInProgress2.type), Component.contextTypes && (componentName2 = getComponentNameFromType(Component) || "Unknown", didWarnAboutContextTypes[componentName2] || (didWarnAboutContextTypes[componentName2] = true, console.error(
           "%s uses the legacy contextTypes API which was removed in React 19. Use React.createContext() with React.useContext() instead. (https://react.dev/link/legacy-context)",
           componentName2
         ))));
         prepareToReadContext(workInProgress2);
-        Component2 = renderWithHooks(
+        Component = renderWithHooks(
           current2,
           workInProgress2,
-          Component2,
+          Component,
           nextProps,
           void 0,
           renderLanes2
@@ -9070,30 +9070,30 @@ var require_react_dom_client_development = __commonJS({
           return bailoutHooks(current2, workInProgress2, renderLanes2), bailoutOnAlreadyFinishedWork(current2, workInProgress2, renderLanes2);
         isHydrating && nextProps && pushMaterializedTreeId(workInProgress2);
         workInProgress2.flags |= 1;
-        reconcileChildren(current2, workInProgress2, Component2, renderLanes2);
+        reconcileChildren(current2, workInProgress2, Component, renderLanes2);
         return workInProgress2.child;
       }
-      function replayFunctionComponent(current2, workInProgress2, nextProps, Component2, secondArg, renderLanes2) {
+      function replayFunctionComponent(current2, workInProgress2, nextProps, Component, secondArg, renderLanes2) {
         prepareToReadContext(workInProgress2);
         hookTypesUpdateIndexDev = -1;
         ignorePreviousDependencies = null !== current2 && current2.type !== workInProgress2.type;
         workInProgress2.updateQueue = null;
         nextProps = renderWithHooksAgain(
           workInProgress2,
-          Component2,
+          Component,
           nextProps,
           secondArg
         );
         finishRenderingHooks(current2, workInProgress2);
-        Component2 = checkDidRenderIdHook();
+        Component = checkDidRenderIdHook();
         if (null !== current2 && !didReceiveUpdate)
           return bailoutHooks(current2, workInProgress2, renderLanes2), bailoutOnAlreadyFinishedWork(current2, workInProgress2, renderLanes2);
-        isHydrating && Component2 && pushMaterializedTreeId(workInProgress2);
+        isHydrating && Component && pushMaterializedTreeId(workInProgress2);
         workInProgress2.flags |= 1;
         reconcileChildren(current2, workInProgress2, nextProps, renderLanes2);
         return workInProgress2.child;
       }
-      function updateClassComponent(current2, workInProgress2, Component2, nextProps, renderLanes2) {
+      function updateClassComponent(current2, workInProgress2, Component, nextProps, renderLanes2) {
         switch (shouldErrorImpl(workInProgress2)) {
           case false:
             var _instance = workInProgress2.stateNode, state = new workInProgress2.type(
@@ -9125,18 +9125,18 @@ var require_react_dom_client_development = __commonJS({
         prepareToReadContext(workInProgress2);
         if (null === workInProgress2.stateNode) {
           state = emptyContextObject;
-          _instance = Component2.contextType;
-          "contextType" in Component2 && null !== _instance && (void 0 === _instance || _instance.$$typeof !== REACT_CONTEXT_TYPE) && !didWarnAboutInvalidateContextType.has(Component2) && (didWarnAboutInvalidateContextType.add(Component2), lane = void 0 === _instance ? " However, it is set to undefined. This can be caused by a typo or by mixing up named and default imports. This can also happen due to a circular dependency, so try moving the createContext() call to a separate file." : "object" !== typeof _instance ? " However, it is set to a " + typeof _instance + "." : _instance.$$typeof === REACT_CONSUMER_TYPE ? " Did you accidentally pass the Context.Consumer instead?" : " However, it is set to an object with keys {" + Object.keys(_instance).join(", ") + "}.", console.error(
+          _instance = Component.contextType;
+          "contextType" in Component && null !== _instance && (void 0 === _instance || _instance.$$typeof !== REACT_CONTEXT_TYPE) && !didWarnAboutInvalidateContextType.has(Component) && (didWarnAboutInvalidateContextType.add(Component), lane = void 0 === _instance ? " However, it is set to undefined. This can be caused by a typo or by mixing up named and default imports. This can also happen due to a circular dependency, so try moving the createContext() call to a separate file." : "object" !== typeof _instance ? " However, it is set to a " + typeof _instance + "." : _instance.$$typeof === REACT_CONSUMER_TYPE ? " Did you accidentally pass the Context.Consumer instead?" : " However, it is set to an object with keys {" + Object.keys(_instance).join(", ") + "}.", console.error(
             "%s defines an invalid contextType. contextType should point to the Context object returned by React.createContext().%s",
-            getComponentNameFromType(Component2) || "Component",
+            getComponentNameFromType(Component) || "Component",
             lane
           ));
           "object" === typeof _instance && null !== _instance && (state = readContext(_instance));
-          _instance = new Component2(nextProps, state);
+          _instance = new Component(nextProps, state);
           if (workInProgress2.mode & StrictLegacyMode) {
             setIsStrictModeForDevtools(true);
             try {
-              _instance = new Component2(nextProps, state);
+              _instance = new Component(nextProps, state);
             } finally {
               setIsStrictModeForDevtools(false);
             }
@@ -9146,20 +9146,20 @@ var require_react_dom_client_development = __commonJS({
           workInProgress2.stateNode = _instance;
           _instance._reactInternals = workInProgress2;
           _instance._reactInternalInstance = fakeInternalInstance;
-          "function" === typeof Component2.getDerivedStateFromProps && null === state && (state = getComponentNameFromType(Component2) || "Component", didWarnAboutUninitializedState.has(state) || (didWarnAboutUninitializedState.add(state), console.error(
+          "function" === typeof Component.getDerivedStateFromProps && null === state && (state = getComponentNameFromType(Component) || "Component", didWarnAboutUninitializedState.has(state) || (didWarnAboutUninitializedState.add(state), console.error(
             "`%s` uses `getDerivedStateFromProps` but its initial state is %s. This is not recommended. Instead, define the initial state by assigning an object to `this.state` in the constructor of `%s`. This ensures that `getDerivedStateFromProps` arguments have a consistent shape.",
             state,
             null === _instance.state ? "null" : "undefined",
             state
           )));
-          if ("function" === typeof Component2.getDerivedStateFromProps || "function" === typeof _instance.getSnapshotBeforeUpdate) {
+          if ("function" === typeof Component.getDerivedStateFromProps || "function" === typeof _instance.getSnapshotBeforeUpdate) {
             var foundWillUpdateName = lane = state = null;
             "function" === typeof _instance.componentWillMount && true !== _instance.componentWillMount.__suppressDeprecationWarning ? state = "componentWillMount" : "function" === typeof _instance.UNSAFE_componentWillMount && (state = "UNSAFE_componentWillMount");
             "function" === typeof _instance.componentWillReceiveProps && true !== _instance.componentWillReceiveProps.__suppressDeprecationWarning ? lane = "componentWillReceiveProps" : "function" === typeof _instance.UNSAFE_componentWillReceiveProps && (lane = "UNSAFE_componentWillReceiveProps");
             "function" === typeof _instance.componentWillUpdate && true !== _instance.componentWillUpdate.__suppressDeprecationWarning ? foundWillUpdateName = "componentWillUpdate" : "function" === typeof _instance.UNSAFE_componentWillUpdate && (foundWillUpdateName = "UNSAFE_componentWillUpdate");
             if (null !== state || null !== lane || null !== foundWillUpdateName) {
-              _instance = getComponentNameFromType(Component2) || "Component";
-              var newApiName = "function" === typeof Component2.getDerivedStateFromProps ? "getDerivedStateFromProps()" : "getSnapshotBeforeUpdate()";
+              _instance = getComponentNameFromType(Component) || "Component";
+              var newApiName = "function" === typeof Component.getDerivedStateFromProps ? "getDerivedStateFromProps()" : "getSnapshotBeforeUpdate()";
               didWarnAboutLegacyLifecyclesAndDerivedState.has(_instance) || (didWarnAboutLegacyLifecyclesAndDerivedState.add(_instance), console.error(
                 "Unsafe legacy lifecycles will not be called for components using new component APIs.\n\n%s uses %s but also contains the following legacy lifecycles:%s%s%s\n\nThe above lifecycles should be removed. Learn more about this warning here:\nhttps://react.dev/link/unsafe-component-lifecycles",
                 _instance,
@@ -9171,8 +9171,8 @@ var require_react_dom_client_development = __commonJS({
             }
           }
           _instance = workInProgress2.stateNode;
-          state = getComponentNameFromType(Component2) || "Component";
-          _instance.render || (Component2.prototype && "function" === typeof Component2.prototype.render ? console.error(
+          state = getComponentNameFromType(Component) || "Component";
+          _instance.render || (Component.prototype && "function" === typeof Component.prototype.render ? console.error(
             "No `render` method found on the %s instance: did you accidentally return an object from the constructor?",
             state
           ) : console.error(
@@ -9191,11 +9191,11 @@ var require_react_dom_client_development = __commonJS({
             "contextType was defined as an instance property on %s. Use a static property to define contextType instead.",
             state
           );
-          Component2.childContextTypes && !didWarnAboutChildContextTypes.has(Component2) && (didWarnAboutChildContextTypes.add(Component2), console.error(
+          Component.childContextTypes && !didWarnAboutChildContextTypes.has(Component) && (didWarnAboutChildContextTypes.add(Component), console.error(
             "%s uses the legacy childContextTypes API which was removed in React 19. Use React.createContext() instead. (https://react.dev/link/legacy-context)",
             state
           ));
-          Component2.contextTypes && !didWarnAboutContextTypes$1.has(Component2) && (didWarnAboutContextTypes$1.add(Component2), console.error(
+          Component.contextTypes && !didWarnAboutContextTypes$1.has(Component) && (didWarnAboutContextTypes$1.add(Component), console.error(
             "%s uses the legacy contextTypes API which was removed in React 19. Use React.createContext() with static contextType instead. (https://react.dev/link/legacy-context)",
             state
           ));
@@ -9203,9 +9203,9 @@ var require_react_dom_client_development = __commonJS({
             "%s has a method called componentShouldUpdate(). Did you mean shouldComponentUpdate()? The name is phrased as a question because the function is expected to return a value.",
             state
           );
-          Component2.prototype && Component2.prototype.isPureReactComponent && "undefined" !== typeof _instance.shouldComponentUpdate && console.error(
+          Component.prototype && Component.prototype.isPureReactComponent && "undefined" !== typeof _instance.shouldComponentUpdate && console.error(
             "%s has a method called shouldComponentUpdate(). shouldComponentUpdate should not be used when extending React.PureComponent. Please extend React.Component if shouldComponentUpdate is used.",
-            getComponentNameFromType(Component2) || "A pure component"
+            getComponentNameFromType(Component) || "A pure component"
           );
           "function" === typeof _instance.componentDidUnmount && console.error(
             "%s has a method called componentDidUnmount(). But there is no such lifecycle method. Did you mean componentWillUnmount()?",
@@ -9233,9 +9233,9 @@ var require_react_dom_client_development = __commonJS({
             state,
             state
           );
-          "function" !== typeof _instance.getSnapshotBeforeUpdate || "function" === typeof _instance.componentDidUpdate || didWarnAboutGetSnapshotBeforeUpdateWithoutDidUpdate.has(Component2) || (didWarnAboutGetSnapshotBeforeUpdateWithoutDidUpdate.add(Component2), console.error(
+          "function" !== typeof _instance.getSnapshotBeforeUpdate || "function" === typeof _instance.componentDidUpdate || didWarnAboutGetSnapshotBeforeUpdateWithoutDidUpdate.has(Component) || (didWarnAboutGetSnapshotBeforeUpdateWithoutDidUpdate.add(Component), console.error(
             "%s: getSnapshotBeforeUpdate() should be used with componentDidUpdate(). This component defines getSnapshotBeforeUpdate() only.",
-            getComponentNameFromType(Component2)
+            getComponentNameFromType(Component)
           ));
           "function" === typeof _instance.getDerivedStateFromProps && console.error(
             "%s: getDerivedStateFromProps() is defined as an instance method and will be ignored. Instead, declare it as a static method.",
@@ -9245,12 +9245,12 @@ var require_react_dom_client_development = __commonJS({
             "%s: getDerivedStateFromError() is defined as an instance method and will be ignored. Instead, declare it as a static method.",
             state
           );
-          "function" === typeof Component2.getSnapshotBeforeUpdate && console.error(
+          "function" === typeof Component.getSnapshotBeforeUpdate && console.error(
             "%s: getSnapshotBeforeUpdate() is defined as a static method and will be ignored. Instead, declare it as an instance method.",
             state
           );
           (lane = _instance.state) && ("object" !== typeof lane || isArrayImpl(lane)) && console.error("%s.state: must be set to an object or null", state);
-          "function" === typeof _instance.getChildContext && "object" !== typeof Component2.childContextTypes && console.error(
+          "function" === typeof _instance.getChildContext && "object" !== typeof Component.childContextTypes && console.error(
             "%s.getChildContext(): childContextTypes must be defined in order to use getChildContext().",
             state
           );
@@ -9259,9 +9259,9 @@ var require_react_dom_client_development = __commonJS({
           _instance.state = workInProgress2.memoizedState;
           _instance.refs = {};
           initializeUpdateQueue(workInProgress2);
-          state = Component2.contextType;
+          state = Component.contextType;
           _instance.context = "object" === typeof state && null !== state ? readContext(state) : emptyContextObject;
-          _instance.state === nextProps && (state = getComponentNameFromType(Component2) || "Component", didWarnAboutDirectlyAssigningPropsToState.has(state) || (didWarnAboutDirectlyAssigningPropsToState.add(state), console.error(
+          _instance.state === nextProps && (state = getComponentNameFromType(Component) || "Component", didWarnAboutDirectlyAssigningPropsToState.has(state) || (didWarnAboutDirectlyAssigningPropsToState.add(state), console.error(
             "%s: It is not recommended to assign props directly to state because updates to props won't be reflected in state. In most cases, it is better to use props directly.",
             state
           )));
@@ -9274,14 +9274,14 @@ var require_react_dom_client_development = __commonJS({
             _instance
           );
           _instance.state = workInProgress2.memoizedState;
-          state = Component2.getDerivedStateFromProps;
+          state = Component.getDerivedStateFromProps;
           "function" === typeof state && (applyDerivedStateFromProps(
             workInProgress2,
-            Component2,
+            Component,
             state,
             nextProps
           ), _instance.state = workInProgress2.memoizedState);
-          "function" === typeof Component2.getDerivedStateFromProps || "function" === typeof _instance.getSnapshotBeforeUpdate || "function" !== typeof _instance.UNSAFE_componentWillMount && "function" !== typeof _instance.componentWillMount || (state = _instance.state, "function" === typeof _instance.componentWillMount && _instance.componentWillMount(), "function" === typeof _instance.UNSAFE_componentWillMount && _instance.UNSAFE_componentWillMount(), state !== _instance.state && (console.error(
+          "function" === typeof Component.getDerivedStateFromProps || "function" === typeof _instance.getSnapshotBeforeUpdate || "function" !== typeof _instance.UNSAFE_componentWillMount && "function" !== typeof _instance.componentWillMount || (state = _instance.state, "function" === typeof _instance.componentWillMount && _instance.componentWillMount(), "function" === typeof _instance.UNSAFE_componentWillMount && _instance.UNSAFE_componentWillMount(), state !== _instance.state && (console.error(
             "%s.componentWillMount(): Assigning directly to this.state is deprecated (except inside a component's constructor). Use setState instead.",
             getComponentNameFromFiber(workInProgress2) || "Component"
           ), classComponentUpdater.enqueueReplaceState(
@@ -9295,13 +9295,13 @@ var require_react_dom_client_development = __commonJS({
         } else if (null === current2) {
           _instance = workInProgress2.stateNode;
           var unresolvedOldProps = workInProgress2.memoizedProps;
-          lane = resolveClassComponentProps(Component2, unresolvedOldProps);
+          lane = resolveClassComponentProps(Component, unresolvedOldProps);
           _instance.props = lane;
           var oldContext = _instance.context;
-          foundWillUpdateName = Component2.contextType;
+          foundWillUpdateName = Component.contextType;
           state = emptyContextObject;
           "object" === typeof foundWillUpdateName && null !== foundWillUpdateName && (state = readContext(foundWillUpdateName));
-          newApiName = Component2.getDerivedStateFromProps;
+          newApiName = Component.getDerivedStateFromProps;
           foundWillUpdateName = "function" === typeof newApiName || "function" === typeof _instance.getSnapshotBeforeUpdate;
           unresolvedOldProps = workInProgress2.pendingProps !== unresolvedOldProps;
           foundWillUpdateName || "function" !== typeof _instance.UNSAFE_componentWillReceiveProps && "function" !== typeof _instance.componentWillReceiveProps || (unresolvedOldProps || oldContext !== state) && callComponentWillReceiveProps(
@@ -9318,12 +9318,12 @@ var require_react_dom_client_development = __commonJS({
           oldContext = workInProgress2.memoizedState;
           unresolvedOldProps || oldState !== oldContext || hasForceUpdate ? ("function" === typeof newApiName && (applyDerivedStateFromProps(
             workInProgress2,
-            Component2,
+            Component,
             newApiName,
             nextProps
           ), oldContext = workInProgress2.memoizedState), (lane = hasForceUpdate || checkShouldComponentUpdate(
             workInProgress2,
-            Component2,
+            Component,
             lane,
             nextProps,
             oldState,
@@ -9334,14 +9334,14 @@ var require_react_dom_client_development = __commonJS({
           _instance = workInProgress2.stateNode;
           cloneUpdateQueue(current2, workInProgress2);
           state = workInProgress2.memoizedProps;
-          foundWillUpdateName = resolveClassComponentProps(Component2, state);
+          foundWillUpdateName = resolveClassComponentProps(Component, state);
           _instance.props = foundWillUpdateName;
           newApiName = workInProgress2.pendingProps;
           oldState = _instance.context;
-          oldContext = Component2.contextType;
+          oldContext = Component.contextType;
           lane = emptyContextObject;
           "object" === typeof oldContext && null !== oldContext && (lane = readContext(oldContext));
-          unresolvedOldProps = Component2.getDerivedStateFromProps;
+          unresolvedOldProps = Component.getDerivedStateFromProps;
           (oldContext = "function" === typeof unresolvedOldProps || "function" === typeof _instance.getSnapshotBeforeUpdate) || "function" !== typeof _instance.UNSAFE_componentWillReceiveProps && "function" !== typeof _instance.componentWillReceiveProps || (state !== newApiName || oldState !== lane) && callComponentWillReceiveProps(
             workInProgress2,
             _instance,
@@ -9356,12 +9356,12 @@ var require_react_dom_client_development = __commonJS({
           var newState = workInProgress2.memoizedState;
           state !== newApiName || oldState !== newState || hasForceUpdate || null !== current2 && null !== current2.dependencies && checkIfContextChanged(current2.dependencies) ? ("function" === typeof unresolvedOldProps && (applyDerivedStateFromProps(
             workInProgress2,
-            Component2,
+            Component,
             unresolvedOldProps,
             nextProps
           ), newState = workInProgress2.memoizedState), (foundWillUpdateName = hasForceUpdate || checkShouldComponentUpdate(
             workInProgress2,
-            Component2,
+            Component,
             foundWillUpdateName,
             nextProps,
             oldState,
@@ -9379,9 +9379,9 @@ var require_react_dom_client_development = __commonJS({
         if (lane || state) {
           lane = workInProgress2.stateNode;
           setCurrentFiber(workInProgress2);
-          if (state && "function" !== typeof Component2.getDerivedStateFromError)
-            Component2 = null, profilerStartTime = -1;
-          else if (Component2 = callRenderInDEV(lane), workInProgress2.mode & StrictLegacyMode) {
+          if (state && "function" !== typeof Component.getDerivedStateFromError)
+            Component = null, profilerStartTime = -1;
+          else if (Component = callRenderInDEV(lane), workInProgress2.mode & StrictLegacyMode) {
             setIsStrictModeForDevtools(true);
             try {
               callRenderInDEV(lane);
@@ -9398,9 +9398,9 @@ var require_react_dom_client_development = __commonJS({
           ), workInProgress2.child = reconcileChildFibers(
             workInProgress2,
             null,
-            Component2,
+            Component,
             renderLanes2
-          )) : reconcileChildren(current2, workInProgress2, Component2, renderLanes2);
+          )) : reconcileChildren(current2, workInProgress2, Component, renderLanes2);
           workInProgress2.memoizedState = lane.state;
           current2 = workInProgress2.child;
         } else
@@ -9422,19 +9422,19 @@ var require_react_dom_client_development = __commonJS({
         reconcileChildren(current2, workInProgress2, nextChildren, renderLanes2);
         return workInProgress2.child;
       }
-      function validateFunctionComponentInDev(workInProgress2, Component2) {
-        Component2 && Component2.childContextTypes && console.error(
+      function validateFunctionComponentInDev(workInProgress2, Component) {
+        Component && Component.childContextTypes && console.error(
           "childContextTypes cannot be defined on a function component.\n  %s.childContextTypes = ...",
-          Component2.displayName || Component2.name || "Component"
+          Component.displayName || Component.name || "Component"
         );
-        "function" === typeof Component2.getDerivedStateFromProps && (workInProgress2 = getComponentNameFromType(Component2) || "Unknown", didWarnAboutGetDerivedStateOnFunctionComponent[workInProgress2] || (console.error(
+        "function" === typeof Component.getDerivedStateFromProps && (workInProgress2 = getComponentNameFromType(Component) || "Unknown", didWarnAboutGetDerivedStateOnFunctionComponent[workInProgress2] || (console.error(
           "%s: Function components do not support getDerivedStateFromProps.",
           workInProgress2
         ), didWarnAboutGetDerivedStateOnFunctionComponent[workInProgress2] = true));
-        "object" === typeof Component2.contextType && null !== Component2.contextType && (Component2 = getComponentNameFromType(Component2) || "Unknown", didWarnAboutContextTypeOnFunctionComponent[Component2] || (console.error(
+        "object" === typeof Component.contextType && null !== Component.contextType && (Component = getComponentNameFromType(Component) || "Unknown", didWarnAboutContextTypeOnFunctionComponent[Component] || (console.error(
           "%s: Function components do not support contextType.",
-          Component2
-        ), didWarnAboutContextTypeOnFunctionComponent[Component2] = true));
+          Component
+        ), didWarnAboutContextTypeOnFunctionComponent[Component] = true));
       }
       function mountSuspenseOffscreenState(renderLanes2) {
         return { baseLanes: renderLanes2, cachePool: getSuspendedCache() };
@@ -11845,20 +11845,20 @@ var require_react_dom_client_development = __commonJS({
                   JSCompiler_temp = null;
                   break a;
                 }
-                var length3 = 0, start = -1, end = -1, indexWithinAnchor = 0, indexWithinFocus = 0, node = root2, parentNode = null;
+                var length = 0, start = -1, end = -1, indexWithinAnchor = 0, indexWithinFocus = 0, node = root2, parentNode = null;
                 b: for (; ; ) {
                   for (var next; ; ) {
-                    node !== JSCompiler_temp || 0 !== anchorOffset && 3 !== node.nodeType || (start = length3 + anchorOffset);
-                    node !== focusNode || 0 !== selection && 3 !== node.nodeType || (end = length3 + selection);
-                    3 === node.nodeType && (length3 += node.nodeValue.length);
+                    node !== JSCompiler_temp || 0 !== anchorOffset && 3 !== node.nodeType || (start = length + anchorOffset);
+                    node !== focusNode || 0 !== selection && 3 !== node.nodeType || (end = length + selection);
+                    3 === node.nodeType && (length += node.nodeValue.length);
                     if (null === (next = node.firstChild)) break;
                     parentNode = node;
                     node = next;
                   }
                   for (; ; ) {
                     if (node === root2) break b;
-                    parentNode === JSCompiler_temp && ++indexWithinAnchor === anchorOffset && (start = length3);
-                    parentNode === focusNode && ++indexWithinFocus === selection && (end = length3);
+                    parentNode === JSCompiler_temp && ++indexWithinAnchor === anchorOffset && (start = length);
+                    parentNode === focusNode && ++indexWithinFocus === selection && (end = length);
                     if (null !== (next = node.nextSibling)) break;
                     node = parentNode;
                     parentNode = node.parentNode;
@@ -15274,10 +15274,10 @@ var require_react_dom_client_development = __commonJS({
                   else {
                     var doc = priorFocusedElem.ownerDocument || document, win = doc && doc.defaultView || window;
                     if (win.getSelection) {
-                      var selection = win.getSelection(), length3 = priorFocusedElem.textContent.length, start$jscomp$0 = Math.min(
+                      var selection = win.getSelection(), length = priorFocusedElem.textContent.length, start$jscomp$0 = Math.min(
                         priorSelectionRange.start,
-                        length3
-                      ), end$jscomp$0 = void 0 === priorSelectionRange.end ? start$jscomp$0 : Math.min(priorSelectionRange.end, length3);
+                        length
+                      ), end$jscomp$0 = void 0 === priorSelectionRange.end ? start$jscomp$0 : Math.min(priorSelectionRange.end, length);
                       !selection.extend && start$jscomp$0 > end$jscomp$0 && (curFocusedElem = end$jscomp$0, end$jscomp$0 = start$jscomp$0, start$jscomp$0 = curFocusedElem);
                       var startMarker = getNodeForCharacterOffset(
                         priorFocusedElem,
@@ -21549,11 +21549,11 @@ var require_react_dom_client_development = __commonJS({
         pendingLegacyContextWarning = /* @__PURE__ */ new Map();
       };
       var REACT_RECOVERABLE_DIGEST = "", callComponent = {
-        react_stack_bottom_frame: function(Component2, props, secondArg) {
+        react_stack_bottom_frame: function(Component, props, secondArg) {
           var wasRendering = isRendering;
           isRendering = true;
           try {
-            return Component2(props, secondArg);
+            return Component(props, secondArg);
           } finally {
             isRendering = wasRendering;
           }
@@ -23834,7 +23834,6 @@ var require_jsx_runtime = __commonJS({
 });
 
 // src/main.jsx
-var import_react3 = __toESM(require_react());
 var import_client = __toESM(require_client());
 var import_react_dom = __toESM(require_react_dom());
 
@@ -24047,11 +24046,11 @@ var _mergeDeep = function _mergeDeep2(base, toMerge) {
   return base;
 };
 var _copyExcluding = function _copyExcluding2(obj, excluding) {
-  var copy6 = {}, p;
+  var copy = {}, p;
   for (p in obj) {
-    p in excluding || (copy6[p] = obj[p]);
+    p in excluding || (copy[p] = obj[p]);
   }
-  return copy6;
+  return copy;
 };
 var _inheritDefaults = function _inheritDefaults2(vars) {
   var parent = vars.parent || _globalTimeline, func = vars.keyframes ? _setKeyframeDefaults(_isArray(vars.keyframes)) : _setDefaults;
@@ -24569,12 +24568,12 @@ var interpolate = function interpolate2(start, end, progress, mutate) {
   return _conditionalReturn(progress, func);
 };
 var _getLabelInDirection = function _getLabelInDirection2(timeline2, fromTime, backward) {
-  var labels = timeline2.labels, min = _bigNum, p, distance2, label;
+  var labels = timeline2.labels, min = _bigNum, p, distance, label;
   for (p in labels) {
-    distance2 = labels[p] - fromTime;
-    if (distance2 < 0 === !!backward && distance2 && min > (distance2 = Math.abs(distance2))) {
+    distance = labels[p] - fromTime;
+    if (distance < 0 === !!backward && distance && min > (distance = Math.abs(distance))) {
       label = p;
-      min = distance2;
+      min = distance;
     }
   }
   return label;
@@ -24850,7 +24849,7 @@ var _ticker = (function() {
       _gap = 1e3 / (_fps || 240);
       _nextTime = _self.time * 1e3 + _gap;
     },
-    add: function add4(callback, once, prioritize) {
+    add: function add(callback, once, prioritize) {
       var func = once ? function(t, d, f, v) {
         callback(t, d, f, v);
         _self.remove(func);
@@ -25317,7 +25316,7 @@ var Timeline = /* @__PURE__ */ (function(_Animation) {
     _createTweenType(2, arguments, this);
     return this;
   };
-  _proto2.set = function set6(targets, vars, position) {
+  _proto2.set = function set(targets, vars, position) {
     vars.duration = 0;
     vars.parent = this;
     _inheritDefaults(vars).repeatDelay || (vars.repeat = 0);
@@ -25498,7 +25497,7 @@ var Timeline = /* @__PURE__ */ (function(_Animation) {
     }
     return this;
   };
-  _proto2.add = function add4(child, position) {
+  _proto2.add = function add(child, position) {
     var _this2 = this;
     _isNumber(position) || (position = _parsePosition(this, position, child));
     if (!(child instanceof Animation)) {
@@ -25850,11 +25849,11 @@ var _processVars = function _processVars2(vars, index, target, targets, tween) {
   if (!_isObject(vars) || vars.style && vars.nodeType || _isArray(vars) || _isTypedArray(vars)) {
     return _isString(vars) ? _parseFuncOrString(vars, tween, index, target, targets) : vars;
   }
-  var copy6 = {}, p;
+  var copy = {}, p;
   for (p in vars) {
-    copy6[p] = _parseFuncOrString(vars[p], tween, index, target, targets);
+    copy[p] = _parseFuncOrString(vars[p], tween, index, target, targets);
   }
-  return copy6;
+  return copy;
 };
 var _checkPlugin = function _checkPlugin2(property, vars, tween, index, target, targets) {
   var plugin, pt, ptLookup, i;
@@ -26013,21 +26012,21 @@ var _updatePropTweens = function _updatePropTweens2(tween, property, value, star
   }
 };
 var _addAliasesToVars = function _addAliasesToVars2(targets, vars) {
-  var harness = targets[0] ? _getCache(targets[0]).harness : 0, propertyAliases = harness && harness.aliases, copy6, p, i, aliases;
+  var harness = targets[0] ? _getCache(targets[0]).harness : 0, propertyAliases = harness && harness.aliases, copy, p, i, aliases;
   if (!propertyAliases) {
     return vars;
   }
-  copy6 = _merge({}, vars);
+  copy = _merge({}, vars);
   for (p in propertyAliases) {
-    if (p in copy6) {
+    if (p in copy) {
       aliases = propertyAliases[p].split(",");
       i = aliases.length;
       while (i--) {
-        copy6[aliases[i]] = copy6[p];
+        copy[aliases[i]] = copy[p];
       }
     }
   }
-  return copy6;
+  return copy;
 };
 var _parseKeyframe = function _parseKeyframe2(prop, obj, allProps, easeEach) {
   var ease = obj.ease || easeEach || "power1.inOut", p, a;
@@ -26070,7 +26069,7 @@ var Tween = /* @__PURE__ */ (function(_Animation2) {
       position = null;
     }
     _this3 = _Animation2.call(this, skipInherit ? vars : _inheritDefaults(vars)) || this;
-    var _this3$vars = _this3.vars, duration = _this3$vars.duration, delay = _this3$vars.delay, immediateRender = _this3$vars.immediateRender, stagger = _this3$vars.stagger, overwrite = _this3$vars.overwrite, keyframes = _this3$vars.keyframes, defaults2 = _this3$vars.defaults, scrollTrigger = _this3$vars.scrollTrigger, parent = vars.parent || _globalTimeline, parsedTargets = (_isArray(targets) || _isTypedArray(targets) ? _isNumber(targets[0]) : "length" in vars) ? [targets] : toArray(targets), tl, i, copy6, l, p, curTarget, staggerFunc, staggerVarsToMerge;
+    var _this3$vars = _this3.vars, duration = _this3$vars.duration, delay = _this3$vars.delay, immediateRender = _this3$vars.immediateRender, stagger = _this3$vars.stagger, overwrite = _this3$vars.overwrite, keyframes = _this3$vars.keyframes, defaults2 = _this3$vars.defaults, scrollTrigger = _this3$vars.scrollTrigger, parent = vars.parent || _globalTimeline, parsedTargets = (_isArray(targets) || _isTypedArray(targets) ? _isNumber(targets[0]) : "length" in vars) ? [targets] : toArray(targets), tl, i, copy, l, p, curTarget, staggerFunc, staggerVarsToMerge;
     _this3._targets = parsedTargets.length ? _harness(parsedTargets) : _warn("GSAP target " + targets + " not found. https://gsap.com", !_config.nullTargetWarn) || [];
     _this3._ptLookup = [];
     _this3._overwrite = overwrite;
@@ -26097,19 +26096,19 @@ var Tween = /* @__PURE__ */ (function(_Animation2) {
           }
         }
         for (i = 0; i < l; i++) {
-          copy6 = _copyExcluding(vars, _staggerPropsToSkip);
-          copy6.stagger = 0;
-          easeReverse && (copy6.easeReverse = easeReverse);
-          staggerVarsToMerge && _merge(copy6, staggerVarsToMerge);
+          copy = _copyExcluding(vars, _staggerPropsToSkip);
+          copy.stagger = 0;
+          easeReverse && (copy.easeReverse = easeReverse);
+          staggerVarsToMerge && _merge(copy, staggerVarsToMerge);
           curTarget = parsedTargets[i];
-          copy6.duration = +_parseFuncOrString(duration, _assertThisInitialized(_this3), i, curTarget, parsedTargets);
-          copy6.delay = (+_parseFuncOrString(delay, _assertThisInitialized(_this3), i, curTarget, parsedTargets) || 0) - _this3._delay;
-          if (!stagger && l === 1 && copy6.delay) {
-            _this3._delay = delay = copy6.delay;
+          copy.duration = +_parseFuncOrString(duration, _assertThisInitialized(_this3), i, curTarget, parsedTargets);
+          copy.delay = (+_parseFuncOrString(delay, _assertThisInitialized(_this3), i, curTarget, parsedTargets) || 0) - _this3._delay;
+          if (!stagger && l === 1 && copy.delay) {
+            _this3._delay = delay = copy.delay;
             _this3._start += delay;
-            copy6.delay = 0;
+            copy.delay = 0;
           }
-          tl.to(curTarget, copy6, staggerFunc ? staggerFunc(i, curTarget, parsedTargets) : 0);
+          tl.to(curTarget, copy, staggerFunc ? staggerFunc(i, curTarget, parsedTargets) : 0);
           tl._ease = _easeMap.none;
         }
         tl.duration() ? duration = delay = 0 : _this3.timeline = 0;
@@ -26125,12 +26124,12 @@ var Tween = /* @__PURE__ */ (function(_Animation2) {
           });
           tl.duration();
         } else {
-          copy6 = {};
+          copy = {};
           for (p in keyframes) {
-            p === "ease" || p === "easeEach" || _parseKeyframe(p, keyframes[p], copy6, keyframes.easeEach);
+            p === "ease" || p === "easeEach" || _parseKeyframe(p, keyframes[p], copy, keyframes.easeEach);
           }
-          for (p in copy6) {
-            a = copy6[p].sort(function(a2, b) {
+          for (p in copy) {
+            a = copy[p].sort(function(a2, b) {
               return a2.t - b.t;
             });
             time = 0;
@@ -26378,7 +26377,7 @@ var Tween = /* @__PURE__ */ (function(_Animation2) {
   Tween2.fromTo = function fromTo(targets, fromVars, toVars) {
     return _createTweenType(2, arguments);
   };
-  Tween2.set = function set6(targets, vars) {
+  Tween2.set = function set(targets, vars) {
     vars.duration = 0;
     vars.repeatDelay || (vars.repeat = 0);
     return new Tween2(targets, vars);
@@ -26578,7 +26577,7 @@ var Context = /* @__PURE__ */ (function() {
     func && this.add(func);
   }
   var _proto5 = Context2.prototype;
-  _proto5.add = function add4(name, func, scope) {
+  _proto5.add = function add(name, func, scope) {
     if (_isFunction(name)) {
       scope = func;
       func = name;
@@ -26687,7 +26686,7 @@ var MatchMedia = /* @__PURE__ */ (function() {
     _context && _context.data.push(this);
   }
   var _proto6 = MatchMedia2.prototype;
-  _proto6.add = function add4(conditions, func, scope) {
+  _proto6.add = function add(conditions, func, scope) {
     _isObject(conditions) || (conditions = {
       matches: conditions
     });
@@ -27569,14 +27568,14 @@ var _getMatrix = function _getMatrix2(target, force2D) {
   return force2D && matrix.length > 6 ? [matrix[0], matrix[1], matrix[4], matrix[5], matrix[12], matrix[13]] : matrix;
 };
 var _applySVGOrigin = function _applySVGOrigin2(target, origin, originIsAbsolute, smooth, matrixArray, pluginToAddPropTweensTo) {
-  var cache = target._gsap, matrix = matrixArray || _getMatrix(target, true), xOriginOld = cache.xOrigin || 0, yOriginOld = cache.yOrigin || 0, xOffsetOld = cache.xOffset || 0, yOffsetOld = cache.yOffset || 0, a = matrix[0], b = matrix[1], c = matrix[2], d = matrix[3], tx = matrix[4], ty = matrix[5], originSplit = origin.split(" "), xOrigin = parseFloat(originSplit[0]) || 0, yOrigin = parseFloat(originSplit[1]) || 0, bounds, determinant2, x, y;
+  var cache = target._gsap, matrix = matrixArray || _getMatrix(target, true), xOriginOld = cache.xOrigin || 0, yOriginOld = cache.yOrigin || 0, xOffsetOld = cache.xOffset || 0, yOffsetOld = cache.yOffset || 0, a = matrix[0], b = matrix[1], c = matrix[2], d = matrix[3], tx = matrix[4], ty = matrix[5], originSplit = origin.split(" "), xOrigin = parseFloat(originSplit[0]) || 0, yOrigin = parseFloat(originSplit[1]) || 0, bounds, determinant, x, y;
   if (!originIsAbsolute) {
     bounds = _getBBox(target);
     xOrigin = bounds.x + (~originSplit[0].indexOf("%") ? xOrigin / 100 * bounds.width : xOrigin);
     yOrigin = bounds.y + (~(originSplit[1] || originSplit[0]).indexOf("%") ? yOrigin / 100 * bounds.height : yOrigin);
-  } else if (matrix !== _identity2DMatrix && (determinant2 = a * d - b * c)) {
-    x = xOrigin * (d / determinant2) + yOrigin * (-c / determinant2) + (c * ty - d * tx) / determinant2;
-    y = xOrigin * (-b / determinant2) + yOrigin * (a / determinant2) - (a * ty - b * tx) / determinant2;
+  } else if (matrix !== _identity2DMatrix && (determinant = a * d - b * c)) {
+    x = xOrigin * (d / determinant) + yOrigin * (-c / determinant) + (c * ty - d * tx) / determinant;
+    y = xOrigin * (-b / determinant) + yOrigin * (a / determinant) - (a * ty - b * tx) / determinant;
     xOrigin = x;
     yOrigin = y;
   }
@@ -27607,8 +27606,8 @@ var _parseTransform = function _parseTransform2(target, uncache) {
   if ("x" in cache && !uncache && !cache.uncache) {
     return cache;
   }
-  var style = target.style, invertedScaleX = cache.scaleX < 0, px = "px", deg = "deg", cs = getComputedStyle(target), origin = _getComputedProperty(target, _transformOriginProp) || "0", x, y, z, scaleX, scaleY, rotation, rotationX, rotationY, skewX, skewY, perspective2, xOrigin, yOrigin, matrix, angle2, cos, sin, a, b, c, d, a12, a22, t1, t2, t3, a13, a23, a33, a42, a43, a32;
-  x = y = z = rotation = rotationX = rotationY = skewX = skewY = perspective2 = 0;
+  var style = target.style, invertedScaleX = cache.scaleX < 0, px = "px", deg = "deg", cs = getComputedStyle(target), origin = _getComputedProperty(target, _transformOriginProp) || "0", x, y, z, scaleX, scaleY, rotation, rotationX, rotationY, skewX, skewY, perspective, xOrigin, yOrigin, matrix, angle, cos, sin, a, b, c, d, a12, a22, t1, t2, t3, a13, a23, a33, a42, a43, a32;
+  x = y = z = rotation = rotationX = rotationY = skewX = skewY = perspective = 0;
   scaleX = scaleY = 1;
   cache.svg = !!(target.getCTM && _isSVG(target));
   if (cs.translate) {
@@ -27657,11 +27656,11 @@ var _parseTransform = function _parseTransform2(target, uncache) {
       x = matrix[12];
       y = matrix[13];
       z = matrix[14];
-      angle2 = _atan2(a32, a33);
-      rotationX = angle2 * _RAD2DEG;
-      if (angle2) {
-        cos = Math.cos(-angle2);
-        sin = Math.sin(-angle2);
+      angle = _atan2(a32, a33);
+      rotationX = angle * _RAD2DEG;
+      if (angle) {
+        cos = Math.cos(-angle);
+        sin = Math.sin(-angle);
         t1 = a12 * cos + a13 * sin;
         t2 = a22 * cos + a23 * sin;
         t3 = a32 * cos + a33 * sin;
@@ -27673,11 +27672,11 @@ var _parseTransform = function _parseTransform2(target, uncache) {
         a22 = t2;
         a32 = t3;
       }
-      angle2 = _atan2(-c, a33);
-      rotationY = angle2 * _RAD2DEG;
-      if (angle2) {
-        cos = Math.cos(-angle2);
-        sin = Math.sin(-angle2);
+      angle = _atan2(-c, a33);
+      rotationY = angle * _RAD2DEG;
+      if (angle) {
+        cos = Math.cos(-angle);
+        sin = Math.sin(-angle);
         t1 = a * cos - a13 * sin;
         t2 = b * cos - a23 * sin;
         t3 = c * cos - a33 * sin;
@@ -27686,11 +27685,11 @@ var _parseTransform = function _parseTransform2(target, uncache) {
         b = t2;
         c = t3;
       }
-      angle2 = _atan2(b, a);
-      rotation = angle2 * _RAD2DEG;
-      if (angle2) {
-        cos = Math.cos(angle2);
-        sin = Math.sin(angle2);
+      angle = _atan2(b, a);
+      rotation = angle * _RAD2DEG;
+      if (angle) {
+        cos = Math.cos(angle);
+        sin = Math.sin(angle);
         t1 = a * cos + b * sin;
         t2 = a12 * cos + a22 * sin;
         b = b * cos - a * sin;
@@ -27704,9 +27703,9 @@ var _parseTransform = function _parseTransform2(target, uncache) {
       }
       scaleX = _round(Math.sqrt(a * a + b * b + c * c));
       scaleY = _round(Math.sqrt(a22 * a22 + a32 * a32));
-      angle2 = _atan2(a12, a22);
-      skewX = Math.abs(angle2) > 2e-4 ? angle2 * _RAD2DEG : 0;
-      perspective2 = a43 ? 1 / (a43 < 0 ? -a43 : a43) : 0;
+      angle = _atan2(a12, a22);
+      skewX = Math.abs(angle) > 2e-4 ? angle * _RAD2DEG : 0;
+      perspective = a43 ? 1 / (a43 < 0 ? -a43 : a43) : 0;
     }
     if (cache.svg) {
       t1 = target.getAttribute("transform");
@@ -27735,7 +27734,7 @@ var _parseTransform = function _parseTransform2(target, uncache) {
   cache.rotationY = _round(rotationY) + deg;
   cache.skewX = skewX + deg;
   cache.skewY = skewY + deg;
-  cache.transformPerspective = perspective2 + px;
+  cache.transformPerspective = perspective + px;
   if (cache.zOrigin = parseFloat(origin.split(" ")[2]) || !uncache && cache.zOrigin || 0) {
     style[_transformOriginProp] = _firstTwoOnly(origin);
   }
@@ -27764,11 +27763,11 @@ var _endParenthesis = ") ";
 var _renderCSSTransforms = function _renderCSSTransforms2(ratio, cache) {
   var _ref = cache || this, xPercent = _ref.xPercent, yPercent = _ref.yPercent, x = _ref.x, y = _ref.y, z = _ref.z, rotation = _ref.rotation, rotationY = _ref.rotationY, rotationX = _ref.rotationX, skewX = _ref.skewX, skewY = _ref.skewY, scaleX = _ref.scaleX, scaleY = _ref.scaleY, transformPerspective = _ref.transformPerspective, force3D = _ref.force3D, target = _ref.target, zOrigin = _ref.zOrigin, transforms = "", use3D = force3D === "auto" && ratio && ratio !== 1 || force3D === true;
   if (zOrigin && (rotationX !== _zeroDeg || rotationY !== _zeroDeg)) {
-    var angle2 = parseFloat(rotationY) * _DEG2RAD, a13 = Math.sin(angle2), a33 = Math.cos(angle2), cos;
-    angle2 = parseFloat(rotationX) * _DEG2RAD;
-    cos = Math.cos(angle2);
+    var angle = parseFloat(rotationY) * _DEG2RAD, a13 = Math.sin(angle), a33 = Math.cos(angle), cos;
+    angle = parseFloat(rotationX) * _DEG2RAD;
+    cos = Math.cos(angle);
     x = _addPxTranslate(target, x, a13 * cos * -zOrigin);
-    y = _addPxTranslate(target, y, -Math.sin(angle2) * -zOrigin);
+    y = _addPxTranslate(target, y, -Math.sin(angle) * -zOrigin);
     z = _addPxTranslate(target, z, a33 * cos * -zOrigin + zOrigin);
   }
   if (transformPerspective !== _zeroPx) {
@@ -30344,7 +30343,7 @@ var _getScrollNormalizer = function _getScrollNormalizer2(vars) {
   vars.type || (vars.type = "wheel,touch");
   vars.debounce = !!vars.debounce;
   vars.id = vars.id || "normalizer";
-  var _vars2 = vars, normalizeScrollX = _vars2.normalizeScrollX, momentum = _vars2.momentum, allowNestedScroll = _vars2.allowNestedScroll, onRelease = _vars2.onRelease, self, maxY, target = _getTarget(vars.target) || _docEl2, smoother = gsap3.core.globals().ScrollSmoother, smootherInstance = smoother && smoother.get(), content = _fixIOSBug && (vars.content && _getTarget(vars.content) || smootherInstance && vars.content !== false && !smootherInstance.smooth() && smootherInstance.content()), scrollFuncY = _getScrollFunc(target, _vertical), scrollFuncX = _getScrollFunc(target, _horizontal), scale5 = 1, initialScale = (Observer.isTouch && _win4.visualViewport ? _win4.visualViewport.scale * _win4.visualViewport.width : _win4.outerWidth) / _win4.innerWidth, wheelRefresh = 0, resolveMomentumDuration = _isFunction3(momentum) ? function() {
+  var _vars2 = vars, normalizeScrollX = _vars2.normalizeScrollX, momentum = _vars2.momentum, allowNestedScroll = _vars2.allowNestedScroll, onRelease = _vars2.onRelease, self, maxY, target = _getTarget(vars.target) || _docEl2, smoother = gsap3.core.globals().ScrollSmoother, smootherInstance = smoother && smoother.get(), content = _fixIOSBug && (vars.content && _getTarget(vars.content) || smootherInstance && vars.content !== false && !smootherInstance.smooth() && smootherInstance.content()), scrollFuncY = _getScrollFunc(target, _vertical), scrollFuncX = _getScrollFunc(target, _horizontal), scale = 1, initialScale = (Observer.isTouch && _win4.visualViewport ? _win4.visualViewport.scale * _win4.visualViewport.width : _win4.outerWidth) / _win4.innerWidth, wheelRefresh = 0, resolveMomentumDuration = _isFunction3(momentum) ? function() {
     return momentum(self);
   } : function() {
     return momentum || 2.8;
@@ -30385,14 +30384,14 @@ var _getScrollNormalizer = function _getScrollNormalizer2(vars) {
     y: "+=0"
   });
   vars.ignoreCheck = function(e) {
-    return _fixIOSBug && e.type === "touchmove" && ignoreDrag(e) || scale5 > 1.05 && e.type !== "touchstart" || self.isGesturing || e.touches && e.touches.length > 1;
+    return _fixIOSBug && e.type === "touchmove" && ignoreDrag(e) || scale > 1.05 && e.type !== "touchstart" || self.isGesturing || e.touches && e.touches.length > 1;
   };
   vars.onPress = function() {
     skipTouchMove = false;
-    var prevScale = scale5;
-    scale5 = _round3((_win4.visualViewport && _win4.visualViewport.scale || 1) / initialScale);
+    var prevScale = scale;
+    scale = _round3((_win4.visualViewport && _win4.visualViewport.scale || 1) / initialScale);
     tween.pause();
-    prevScale !== scale5 && _allowNativePanning(target, scale5 > 1.01 ? true : normalizeScrollX ? false : "x");
+    prevScale !== scale && _allowNativePanning(target, scale > 1.01 ? true : normalizeScrollX ? false : "x");
     startScrollX = scrollFuncX();
     startScrollY = scrollFuncY();
     updateClamps();
@@ -30587,17 +30586,17 @@ var createNoiseMask = (target, kind, floor, extraBlur) => {
   );
   let source = "noise";
   if (block > 0) {
-    const dot4 = block / 2 - 1;
+    const dot = block / 2 - 1;
     node(
       "feColorMatrix",
       { in: "noise", type: "matrix", values: "1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1", result: "gray" },
       filter
     );
-    node("feFlood", { x: dot4, y: dot4, width: 2, height: 2, "flood-color": "#000", result: "dot" }, filter);
+    node("feFlood", { x: dot, y: dot, width: 2, height: 2, "flood-color": "#000", result: "dot" }, filter);
     node("feComposite", { in: "dot", in2: "dot", width: block, height: block, result: "cell" }, filter);
     node("feTile", { in: "cell", result: "grid" }, filter);
     node("feComposite", { in: "gray", in2: "grid", operator: "in", result: "samples" }, filter);
-    node("feMorphology", { in: "samples", operator: "dilate", radius: dot4, result: "blocks" }, filter);
+    node("feMorphology", { in: "samples", operator: "dilate", radius: dot, result: "blocks" }, filter);
     source = "blocks";
   }
   node(
@@ -30867,3838 +30866,8 @@ var FadeContent = ({
 };
 var FadeContent_default = FadeContent;
 
-// src/DitherVeil.jsx
-var import_react2 = __toESM(require_react());
-
-// node_modules/ogl/src/math/functions/Vec3Func.js
-function length(a) {
-  let x = a[0];
-  let y = a[1];
-  let z = a[2];
-  return Math.sqrt(x * x + y * y + z * z);
-}
-function copy(out, a) {
-  out[0] = a[0];
-  out[1] = a[1];
-  out[2] = a[2];
-  return out;
-}
-function set(out, x, y, z) {
-  out[0] = x;
-  out[1] = y;
-  out[2] = z;
-  return out;
-}
-function add(out, a, b) {
-  out[0] = a[0] + b[0];
-  out[1] = a[1] + b[1];
-  out[2] = a[2] + b[2];
-  return out;
-}
-function subtract(out, a, b) {
-  out[0] = a[0] - b[0];
-  out[1] = a[1] - b[1];
-  out[2] = a[2] - b[2];
-  return out;
-}
-function multiply(out, a, b) {
-  out[0] = a[0] * b[0];
-  out[1] = a[1] * b[1];
-  out[2] = a[2] * b[2];
-  return out;
-}
-function divide(out, a, b) {
-  out[0] = a[0] / b[0];
-  out[1] = a[1] / b[1];
-  out[2] = a[2] / b[2];
-  return out;
-}
-function scale(out, a, b) {
-  out[0] = a[0] * b;
-  out[1] = a[1] * b;
-  out[2] = a[2] * b;
-  return out;
-}
-function distance(a, b) {
-  let x = b[0] - a[0];
-  let y = b[1] - a[1];
-  let z = b[2] - a[2];
-  return Math.sqrt(x * x + y * y + z * z);
-}
-function squaredDistance(a, b) {
-  let x = b[0] - a[0];
-  let y = b[1] - a[1];
-  let z = b[2] - a[2];
-  return x * x + y * y + z * z;
-}
-function squaredLength(a) {
-  let x = a[0];
-  let y = a[1];
-  let z = a[2];
-  return x * x + y * y + z * z;
-}
-function negate(out, a) {
-  out[0] = -a[0];
-  out[1] = -a[1];
-  out[2] = -a[2];
-  return out;
-}
-function inverse(out, a) {
-  out[0] = 1 / a[0];
-  out[1] = 1 / a[1];
-  out[2] = 1 / a[2];
-  return out;
-}
-function normalize3(out, a) {
-  let x = a[0];
-  let y = a[1];
-  let z = a[2];
-  let len = x * x + y * y + z * z;
-  if (len > 0) {
-    len = 1 / Math.sqrt(len);
-  }
-  out[0] = a[0] * len;
-  out[1] = a[1] * len;
-  out[2] = a[2] * len;
-  return out;
-}
-function dot(a, b) {
-  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-}
-function cross(out, a, b) {
-  let ax = a[0], ay = a[1], az = a[2];
-  let bx = b[0], by = b[1], bz = b[2];
-  out[0] = ay * bz - az * by;
-  out[1] = az * bx - ax * bz;
-  out[2] = ax * by - ay * bx;
-  return out;
-}
-function lerp(out, a, b, t) {
-  let ax = a[0];
-  let ay = a[1];
-  let az = a[2];
-  out[0] = ax + t * (b[0] - ax);
-  out[1] = ay + t * (b[1] - ay);
-  out[2] = az + t * (b[2] - az);
-  return out;
-}
-function smoothLerp(out, a, b, decay, dt) {
-  const exp = Math.exp(-decay * dt);
-  let ax = a[0];
-  let ay = a[1];
-  let az = a[2];
-  out[0] = b[0] + (ax - b[0]) * exp;
-  out[1] = b[1] + (ay - b[1]) * exp;
-  out[2] = b[2] + (az - b[2]) * exp;
-  return out;
-}
-function transformMat4(out, a, m) {
-  let x = a[0], y = a[1], z = a[2];
-  let w = m[3] * x + m[7] * y + m[11] * z + m[15];
-  w = w || 1;
-  out[0] = (m[0] * x + m[4] * y + m[8] * z + m[12]) / w;
-  out[1] = (m[1] * x + m[5] * y + m[9] * z + m[13]) / w;
-  out[2] = (m[2] * x + m[6] * y + m[10] * z + m[14]) / w;
-  return out;
-}
-function scaleRotateMat4(out, a, m) {
-  let x = a[0], y = a[1], z = a[2];
-  let w = m[3] * x + m[7] * y + m[11] * z + m[15];
-  w = w || 1;
-  out[0] = (m[0] * x + m[4] * y + m[8] * z) / w;
-  out[1] = (m[1] * x + m[5] * y + m[9] * z) / w;
-  out[2] = (m[2] * x + m[6] * y + m[10] * z) / w;
-  return out;
-}
-function transformMat3(out, a, m) {
-  let x = a[0], y = a[1], z = a[2];
-  out[0] = x * m[0] + y * m[3] + z * m[6];
-  out[1] = x * m[1] + y * m[4] + z * m[7];
-  out[2] = x * m[2] + y * m[5] + z * m[8];
-  return out;
-}
-function transformQuat(out, a, q) {
-  let x = a[0], y = a[1], z = a[2];
-  let qx = q[0], qy = q[1], qz = q[2], qw = q[3];
-  let uvx = qy * z - qz * y;
-  let uvy = qz * x - qx * z;
-  let uvz = qx * y - qy * x;
-  let uuvx = qy * uvz - qz * uvy;
-  let uuvy = qz * uvx - qx * uvz;
-  let uuvz = qx * uvy - qy * uvx;
-  let w2 = qw * 2;
-  uvx *= w2;
-  uvy *= w2;
-  uvz *= w2;
-  uuvx *= 2;
-  uuvy *= 2;
-  uuvz *= 2;
-  out[0] = x + uvx + uuvx;
-  out[1] = y + uvy + uuvy;
-  out[2] = z + uvz + uuvz;
-  return out;
-}
-var angle = /* @__PURE__ */ (function() {
-  const tempA = [0, 0, 0];
-  const tempB = [0, 0, 0];
-  return function(a, b) {
-    copy(tempA, a);
-    copy(tempB, b);
-    normalize3(tempA, tempA);
-    normalize3(tempB, tempB);
-    let cosine = dot(tempA, tempB);
-    if (cosine > 1) {
-      return 0;
-    } else if (cosine < -1) {
-      return Math.PI;
-    } else {
-      return Math.acos(cosine);
-    }
-  };
-})();
-function exactEquals(a, b) {
-  return a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
-}
-
-// node_modules/ogl/src/math/Vec3.js
-var Vec3 = class _Vec3 extends Array {
-  constructor(x = 0, y = x, z = x) {
-    super(x, y, z);
-    return this;
-  }
-  get x() {
-    return this[0];
-  }
-  get y() {
-    return this[1];
-  }
-  get z() {
-    return this[2];
-  }
-  set x(v) {
-    this[0] = v;
-  }
-  set y(v) {
-    this[1] = v;
-  }
-  set z(v) {
-    this[2] = v;
-  }
-  set(x, y = x, z = x) {
-    if (x.length) return this.copy(x);
-    set(this, x, y, z);
-    return this;
-  }
-  copy(v) {
-    copy(this, v);
-    return this;
-  }
-  add(va, vb) {
-    if (vb) add(this, va, vb);
-    else add(this, this, va);
-    return this;
-  }
-  sub(va, vb) {
-    if (vb) subtract(this, va, vb);
-    else subtract(this, this, va);
-    return this;
-  }
-  multiply(v) {
-    if (v.length) multiply(this, this, v);
-    else scale(this, this, v);
-    return this;
-  }
-  divide(v) {
-    if (v.length) divide(this, this, v);
-    else scale(this, this, 1 / v);
-    return this;
-  }
-  inverse(v = this) {
-    inverse(this, v);
-    return this;
-  }
-  // Can't use 'length' as Array.prototype uses it
-  len() {
-    return length(this);
-  }
-  distance(v) {
-    if (v) return distance(this, v);
-    else return length(this);
-  }
-  squaredLen() {
-    return squaredLength(this);
-  }
-  squaredDistance(v) {
-    if (v) return squaredDistance(this, v);
-    else return squaredLength(this);
-  }
-  negate(v = this) {
-    negate(this, v);
-    return this;
-  }
-  cross(va, vb) {
-    if (vb) cross(this, va, vb);
-    else cross(this, this, va);
-    return this;
-  }
-  scale(v) {
-    scale(this, this, v);
-    return this;
-  }
-  normalize() {
-    normalize3(this, this);
-    return this;
-  }
-  dot(v) {
-    return dot(this, v);
-  }
-  equals(v) {
-    return exactEquals(this, v);
-  }
-  applyMatrix3(mat3) {
-    transformMat3(this, this, mat3);
-    return this;
-  }
-  applyMatrix4(mat4) {
-    transformMat4(this, this, mat4);
-    return this;
-  }
-  scaleRotateMatrix4(mat4) {
-    scaleRotateMat4(this, this, mat4);
-    return this;
-  }
-  applyQuaternion(q) {
-    transformQuat(this, this, q);
-    return this;
-  }
-  angle(v) {
-    return angle(this, v);
-  }
-  lerp(v, t) {
-    lerp(this, this, v, t);
-    return this;
-  }
-  smoothLerp(v, decay, dt) {
-    smoothLerp(this, this, v, decay, dt);
-    return this;
-  }
-  clone() {
-    return new _Vec3(this[0], this[1], this[2]);
-  }
-  fromArray(a, o = 0) {
-    this[0] = a[o];
-    this[1] = a[o + 1];
-    this[2] = a[o + 2];
-    return this;
-  }
-  toArray(a = [], o = 0) {
-    a[o] = this[0];
-    a[o + 1] = this[1];
-    a[o + 2] = this[2];
-    return a;
-  }
-  transformDirection(mat4) {
-    const x = this[0];
-    const y = this[1];
-    const z = this[2];
-    this[0] = mat4[0] * x + mat4[4] * y + mat4[8] * z;
-    this[1] = mat4[1] * x + mat4[5] * y + mat4[9] * z;
-    this[2] = mat4[2] * x + mat4[6] * y + mat4[10] * z;
-    return this.normalize();
-  }
-};
-
-// node_modules/ogl/src/core/Geometry.js
-var tempVec3 = /* @__PURE__ */ new Vec3();
-var ID = 1;
-var ATTR_ID = 1;
-var isBoundsWarned = false;
-var Geometry = class {
-  constructor(gl, attributes = {}) {
-    if (!gl.canvas) console.error("gl not passed as first argument to Geometry");
-    this.gl = gl;
-    this.attributes = attributes;
-    this.id = ID++;
-    this.VAOs = {};
-    this.drawRange = { start: 0, count: 0 };
-    this.instancedCount = 0;
-    this.gl.renderer.bindVertexArray(null);
-    this.gl.renderer.currentGeometry = null;
-    this.glState = this.gl.renderer.state;
-    for (let key in attributes) {
-      this.addAttribute(key, attributes[key]);
-    }
-  }
-  addAttribute(key, attr) {
-    this.attributes[key] = attr;
-    attr.id = ATTR_ID++;
-    attr.size = attr.size || 1;
-    attr.type = attr.type || (attr.data.constructor === Float32Array ? this.gl.FLOAT : attr.data.constructor === Uint16Array ? this.gl.UNSIGNED_SHORT : this.gl.UNSIGNED_INT);
-    attr.target = key === "index" ? this.gl.ELEMENT_ARRAY_BUFFER : this.gl.ARRAY_BUFFER;
-    attr.normalized = attr.normalized || false;
-    attr.stride = attr.stride || 0;
-    attr.offset = attr.offset || 0;
-    attr.count = attr.count || (attr.stride ? attr.data.byteLength / attr.stride : attr.data.length / attr.size);
-    attr.divisor = attr.instanced || 0;
-    attr.needsUpdate = false;
-    attr.usage = attr.usage || this.gl.STATIC_DRAW;
-    if (!attr.buffer) {
-      this.updateAttribute(attr);
-    }
-    if (attr.divisor) {
-      this.isInstanced = true;
-      if (this.instancedCount && this.instancedCount !== attr.count * attr.divisor) {
-        console.warn("geometry has multiple instanced buffers of different length");
-        return this.instancedCount = Math.min(this.instancedCount, attr.count * attr.divisor);
-      }
-      this.instancedCount = attr.count * attr.divisor;
-    } else if (key === "index") {
-      this.drawRange.count = attr.count;
-    } else if (!this.attributes.index) {
-      this.drawRange.count = Math.max(this.drawRange.count, attr.count);
-    }
-  }
-  updateAttribute(attr) {
-    const isNewBuffer = !attr.buffer;
-    if (isNewBuffer) attr.buffer = this.gl.createBuffer();
-    if (this.glState.boundBuffer !== attr.buffer) {
-      this.gl.bindBuffer(attr.target, attr.buffer);
-      this.glState.boundBuffer = attr.buffer;
-    }
-    if (isNewBuffer) {
-      this.gl.bufferData(attr.target, attr.data, attr.usage);
-    } else {
-      this.gl.bufferSubData(attr.target, 0, attr.data);
-    }
-    attr.needsUpdate = false;
-  }
-  setIndex(value) {
-    this.addAttribute("index", value);
-  }
-  setDrawRange(start, count) {
-    this.drawRange.start = start;
-    this.drawRange.count = count;
-  }
-  setInstancedCount(value) {
-    this.instancedCount = value;
-  }
-  createVAO(program) {
-    this.VAOs[program.attributeOrder] = this.gl.renderer.createVertexArray();
-    this.gl.renderer.bindVertexArray(this.VAOs[program.attributeOrder]);
-    this.bindAttributes(program);
-  }
-  bindAttributes(program) {
-    program.attributeLocations.forEach((location, { name, type }) => {
-      if (!this.attributes[name]) {
-        console.warn(`active attribute ${name} not being supplied`);
-        return;
-      }
-      const attr = this.attributes[name];
-      this.gl.bindBuffer(attr.target, attr.buffer);
-      this.glState.boundBuffer = attr.buffer;
-      let numLoc = 1;
-      if (type === 35674) numLoc = 2;
-      if (type === 35675) numLoc = 3;
-      if (type === 35676) numLoc = 4;
-      const size = attr.size / numLoc;
-      const stride = numLoc === 1 ? 0 : numLoc * numLoc * 4;
-      const offset = numLoc === 1 ? 0 : numLoc * 4;
-      for (let i = 0; i < numLoc; i++) {
-        this.gl.vertexAttribPointer(location + i, size, attr.type, attr.normalized, attr.stride + stride, attr.offset + i * offset);
-        this.gl.enableVertexAttribArray(location + i);
-        this.gl.renderer.vertexAttribDivisor(location + i, attr.divisor);
-      }
-    });
-    if (this.attributes.index) this.gl.bindBuffer(this.gl.ELEMENT_ARRAY_BUFFER, this.attributes.index.buffer);
-  }
-  draw({ program, mode = this.gl.TRIANGLES }) {
-    if (this.gl.renderer.currentGeometry !== `${this.id}_${program.attributeOrder}`) {
-      if (!this.VAOs[program.attributeOrder]) this.createVAO(program);
-      this.gl.renderer.bindVertexArray(this.VAOs[program.attributeOrder]);
-      this.gl.renderer.currentGeometry = `${this.id}_${program.attributeOrder}`;
-    }
-    program.attributeLocations.forEach((location, { name }) => {
-      const attr = this.attributes[name];
-      if (attr.needsUpdate) this.updateAttribute(attr);
-    });
-    let indexBytesPerElement = 2;
-    if (this.attributes.index?.type === this.gl.UNSIGNED_INT) indexBytesPerElement = 4;
-    if (this.isInstanced) {
-      if (this.attributes.index) {
-        this.gl.renderer.drawElementsInstanced(
-          mode,
-          this.drawRange.count,
-          this.attributes.index.type,
-          this.attributes.index.offset + this.drawRange.start * indexBytesPerElement,
-          this.instancedCount
-        );
-      } else {
-        this.gl.renderer.drawArraysInstanced(mode, this.drawRange.start, this.drawRange.count, this.instancedCount);
-      }
-    } else {
-      if (this.attributes.index) {
-        this.gl.drawElements(
-          mode,
-          this.drawRange.count,
-          this.attributes.index.type,
-          this.attributes.index.offset + this.drawRange.start * indexBytesPerElement
-        );
-      } else {
-        this.gl.drawArrays(mode, this.drawRange.start, this.drawRange.count);
-      }
-    }
-  }
-  getPosition() {
-    const attr = this.attributes.position;
-    if (attr.data) return attr;
-    if (isBoundsWarned) return;
-    console.warn("No position buffer data found to compute bounds");
-    return isBoundsWarned = true;
-  }
-  computeBoundingBox(attr) {
-    if (!attr) attr = this.getPosition();
-    const array = attr.data;
-    const stride = attr.size;
-    if (!this.bounds) {
-      this.bounds = {
-        min: new Vec3(),
-        max: new Vec3(),
-        center: new Vec3(),
-        scale: new Vec3(),
-        radius: Infinity
-      };
-    }
-    const min = this.bounds.min;
-    const max = this.bounds.max;
-    const center = this.bounds.center;
-    const scale5 = this.bounds.scale;
-    min.set(Infinity);
-    max.set(-Infinity);
-    for (let i = 0, l = array.length; i < l; i += stride) {
-      const x = array[i];
-      const y = array[i + 1];
-      const z = array[i + 2];
-      min.x = Math.min(x, min.x);
-      min.y = Math.min(y, min.y);
-      min.z = Math.min(z, min.z);
-      max.x = Math.max(x, max.x);
-      max.y = Math.max(y, max.y);
-      max.z = Math.max(z, max.z);
-    }
-    scale5.sub(max, min);
-    center.add(min, max).divide(2);
-  }
-  computeBoundingSphere(attr) {
-    if (!attr) attr = this.getPosition();
-    const array = attr.data;
-    const stride = attr.size;
-    if (!this.bounds) this.computeBoundingBox(attr);
-    let maxRadiusSq = 0;
-    for (let i = 0, l = array.length; i < l; i += stride) {
-      tempVec3.fromArray(array, i);
-      maxRadiusSq = Math.max(maxRadiusSq, this.bounds.center.squaredDistance(tempVec3));
-    }
-    this.bounds.radius = Math.sqrt(maxRadiusSq);
-  }
-  remove() {
-    for (let key in this.VAOs) {
-      this.gl.renderer.deleteVertexArray(this.VAOs[key]);
-      delete this.VAOs[key];
-    }
-    for (let key in this.attributes) {
-      this.gl.deleteBuffer(this.attributes[key].buffer);
-      delete this.attributes[key];
-    }
-  }
-};
-
-// node_modules/ogl/src/core/Program.js
-var ID2 = 1;
-var arrayCacheF32 = {};
-var Program = class {
-  constructor(gl, {
-    vertex: vertex2,
-    fragment,
-    uniforms = {},
-    transparent = false,
-    cullFace = gl.BACK,
-    frontFace = gl.CCW,
-    depthTest = true,
-    depthWrite = true,
-    depthFunc = gl.LEQUAL
-  } = {}) {
-    if (!gl.canvas) console.error("gl not passed as first argument to Program");
-    this.gl = gl;
-    this.uniforms = uniforms;
-    this.id = ID2++;
-    if (!vertex2) console.warn("vertex shader not supplied");
-    if (!fragment) console.warn("fragment shader not supplied");
-    this.transparent = transparent;
-    this.cullFace = cullFace;
-    this.frontFace = frontFace;
-    this.depthTest = depthTest;
-    this.depthWrite = depthWrite;
-    this.depthFunc = depthFunc;
-    this.blendFunc = {};
-    this.blendEquation = {};
-    this.stencilFunc = {};
-    this.stencilOp = {};
-    if (this.transparent && !this.blendFunc.src) {
-      if (this.gl.renderer.premultipliedAlpha) this.setBlendFunc(this.gl.ONE, this.gl.ONE_MINUS_SRC_ALPHA);
-      else this.setBlendFunc(this.gl.SRC_ALPHA, this.gl.ONE_MINUS_SRC_ALPHA);
-    }
-    this.vertexShader = gl.createShader(gl.VERTEX_SHADER);
-    this.fragmentShader = gl.createShader(gl.FRAGMENT_SHADER);
-    this.program = gl.createProgram();
-    gl.attachShader(this.program, this.vertexShader);
-    gl.attachShader(this.program, this.fragmentShader);
-    this.setShaders({ vertex: vertex2, fragment });
-  }
-  setShaders({ vertex: vertex2, fragment }) {
-    if (vertex2) {
-      this.gl.shaderSource(this.vertexShader, vertex2);
-      this.gl.compileShader(this.vertexShader);
-      if (this.gl.getShaderInfoLog(this.vertexShader) !== "") {
-        console.warn(`${this.gl.getShaderInfoLog(this.vertexShader)}
-Vertex Shader
-${addLineNumbers(vertex2)}`);
-      }
-    }
-    if (fragment) {
-      this.gl.shaderSource(this.fragmentShader, fragment);
-      this.gl.compileShader(this.fragmentShader);
-      if (this.gl.getShaderInfoLog(this.fragmentShader) !== "") {
-        console.warn(`${this.gl.getShaderInfoLog(this.fragmentShader)}
-Fragment Shader
-${addLineNumbers(fragment)}`);
-      }
-    }
-    this.gl.linkProgram(this.program);
-    if (!this.gl.getProgramParameter(this.program, this.gl.LINK_STATUS)) {
-      return console.warn(this.gl.getProgramInfoLog(this.program));
-    }
-    this.uniformLocations = /* @__PURE__ */ new Map();
-    let numUniforms = this.gl.getProgramParameter(this.program, this.gl.ACTIVE_UNIFORMS);
-    for (let uIndex = 0; uIndex < numUniforms; uIndex++) {
-      let uniform = this.gl.getActiveUniform(this.program, uIndex);
-      this.uniformLocations.set(uniform, this.gl.getUniformLocation(this.program, uniform.name));
-      const split = uniform.name.match(/(\w+)/g);
-      uniform.uniformName = split[0];
-      uniform.nameComponents = split.slice(1);
-    }
-    this.attributeLocations = /* @__PURE__ */ new Map();
-    const locations = [];
-    const numAttribs = this.gl.getProgramParameter(this.program, this.gl.ACTIVE_ATTRIBUTES);
-    for (let aIndex = 0; aIndex < numAttribs; aIndex++) {
-      const attribute = this.gl.getActiveAttrib(this.program, aIndex);
-      const location = this.gl.getAttribLocation(this.program, attribute.name);
-      if (location === -1) continue;
-      locations[location] = attribute.name;
-      this.attributeLocations.set(attribute, location);
-    }
-    this.attributeOrder = locations.join("");
-  }
-  setBlendFunc(src, dst, srcAlpha, dstAlpha) {
-    this.blendFunc.src = src;
-    this.blendFunc.dst = dst;
-    this.blendFunc.srcAlpha = srcAlpha;
-    this.blendFunc.dstAlpha = dstAlpha;
-    if (src) this.transparent = true;
-  }
-  setBlendEquation(modeRGB, modeAlpha) {
-    this.blendEquation.modeRGB = modeRGB;
-    this.blendEquation.modeAlpha = modeAlpha;
-  }
-  setStencilFunc(func, ref2, mask) {
-    this.stencilRef = ref2;
-    this.stencilFunc.func = func;
-    this.stencilFunc.ref = ref2;
-    this.stencilFunc.mask = mask;
-  }
-  setStencilOp(stencilFail, depthFail, depthPass) {
-    this.stencilOp.stencilFail = stencilFail;
-    this.stencilOp.depthFail = depthFail;
-    this.stencilOp.depthPass = depthPass;
-  }
-  applyState() {
-    if (this.depthTest) this.gl.renderer.enable(this.gl.DEPTH_TEST);
-    else this.gl.renderer.disable(this.gl.DEPTH_TEST);
-    if (this.cullFace) this.gl.renderer.enable(this.gl.CULL_FACE);
-    else this.gl.renderer.disable(this.gl.CULL_FACE);
-    if (this.blendFunc.src) this.gl.renderer.enable(this.gl.BLEND);
-    else this.gl.renderer.disable(this.gl.BLEND);
-    if (this.cullFace) this.gl.renderer.setCullFace(this.cullFace);
-    this.gl.renderer.setFrontFace(this.frontFace);
-    this.gl.renderer.setDepthMask(this.depthWrite);
-    this.gl.renderer.setDepthFunc(this.depthFunc);
-    if (this.blendFunc.src) this.gl.renderer.setBlendFunc(this.blendFunc.src, this.blendFunc.dst, this.blendFunc.srcAlpha, this.blendFunc.dstAlpha);
-    this.gl.renderer.setBlendEquation(this.blendEquation.modeRGB, this.blendEquation.modeAlpha);
-    if (this.stencilFunc.func || this.stencilOp.stencilFail) this.gl.renderer.enable(this.gl.STENCIL_TEST);
-    else this.gl.renderer.disable(this.gl.STENCIL_TEST);
-    this.gl.renderer.setStencilFunc(this.stencilFunc.func, this.stencilFunc.ref, this.stencilFunc.mask);
-    this.gl.renderer.setStencilOp(this.stencilOp.stencilFail, this.stencilOp.depthFail, this.stencilOp.depthPass);
-  }
-  use({ flipFaces = false } = {}) {
-    let textureUnit = -1;
-    const programActive = this.gl.renderer.state.currentProgram === this.id;
-    if (!programActive) {
-      this.gl.useProgram(this.program);
-      this.gl.renderer.state.currentProgram = this.id;
-    }
-    this.uniformLocations.forEach((location, activeUniform) => {
-      let uniform = this.uniforms[activeUniform.uniformName];
-      for (const component of activeUniform.nameComponents) {
-        if (!uniform) break;
-        if (component in uniform) {
-          uniform = uniform[component];
-        } else if (Array.isArray(uniform.value)) {
-          break;
-        } else {
-          uniform = void 0;
-          break;
-        }
-      }
-      if (!uniform) {
-        return warn(`Active uniform ${activeUniform.name} has not been supplied`);
-      }
-      if (uniform && uniform.value === void 0) {
-        return warn(`${activeUniform.name} uniform is missing a value parameter`);
-      }
-      if (uniform.value.texture) {
-        textureUnit = textureUnit + 1;
-        uniform.value.update(textureUnit);
-        return setUniform(this.gl, activeUniform.type, location, textureUnit);
-      }
-      if (uniform.value.length && uniform.value[0].texture) {
-        const textureUnits = [];
-        uniform.value.forEach((value) => {
-          textureUnit = textureUnit + 1;
-          value.update(textureUnit);
-          textureUnits.push(textureUnit);
-        });
-        return setUniform(this.gl, activeUniform.type, location, textureUnits);
-      }
-      setUniform(this.gl, activeUniform.type, location, uniform.value);
-    });
-    this.applyState();
-    if (flipFaces) this.gl.renderer.setFrontFace(this.frontFace === this.gl.CCW ? this.gl.CW : this.gl.CCW);
-  }
-  remove() {
-    this.gl.deleteProgram(this.program);
-  }
-};
-function setUniform(gl, type, location, value) {
-  value = value.length ? flatten(value) : value;
-  const setValue = gl.renderer.state.uniformLocations.get(location);
-  if (value.length) {
-    if (setValue === void 0 || setValue.length !== value.length) {
-      gl.renderer.state.uniformLocations.set(location, value.slice(0));
-    } else {
-      if (arraysEqual(setValue, value)) return;
-      setValue.set ? setValue.set(value) : setArray(setValue, value);
-      gl.renderer.state.uniformLocations.set(location, setValue);
-    }
-  } else {
-    if (setValue === value) return;
-    gl.renderer.state.uniformLocations.set(location, value);
-  }
-  switch (type) {
-    case 5126:
-      return value.length ? gl.uniform1fv(location, value) : gl.uniform1f(location, value);
-    // FLOAT
-    case 35664:
-      return gl.uniform2fv(location, value);
-    // FLOAT_VEC2
-    case 35665:
-      return gl.uniform3fv(location, value);
-    // FLOAT_VEC3
-    case 35666:
-      return gl.uniform4fv(location, value);
-    // FLOAT_VEC4
-    case 35670:
-    // BOOL
-    case 5124:
-    // INT
-    case 35678:
-    // SAMPLER_2D
-    case 36306:
-    // U_SAMPLER_2D
-    case 35680:
-    // SAMPLER_CUBE
-    case 36289:
-      return value.length ? gl.uniform1iv(location, value) : gl.uniform1i(location, value);
-    // SAMPLER_CUBE
-    case 35671:
-    // BOOL_VEC2
-    case 35667:
-      return gl.uniform2iv(location, value);
-    // INT_VEC2
-    case 35672:
-    // BOOL_VEC3
-    case 35668:
-      return gl.uniform3iv(location, value);
-    // INT_VEC3
-    case 35673:
-    // BOOL_VEC4
-    case 35669:
-      return gl.uniform4iv(location, value);
-    // INT_VEC4
-    case 35674:
-      return gl.uniformMatrix2fv(location, false, value);
-    // FLOAT_MAT2
-    case 35675:
-      return gl.uniformMatrix3fv(location, false, value);
-    // FLOAT_MAT3
-    case 35676:
-      return gl.uniformMatrix4fv(location, false, value);
-  }
-}
-function addLineNumbers(string) {
-  let lines = string.split("\n");
-  for (let i = 0; i < lines.length; i++) {
-    lines[i] = i + 1 + ": " + lines[i];
-  }
-  return lines.join("\n");
-}
-function flatten(a) {
-  const arrayLen = a.length;
-  const valueLen = a[0].length;
-  if (valueLen === void 0) return a;
-  const length3 = arrayLen * valueLen;
-  let value = arrayCacheF32[length3];
-  if (!value) arrayCacheF32[length3] = value = new Float32Array(length3);
-  for (let i = 0; i < arrayLen; i++) value.set(a[i], i * valueLen);
-  return value;
-}
-function arraysEqual(a, b) {
-  if (a.length !== b.length) return false;
-  for (let i = 0, l = a.length; i < l; i++) {
-    if (a[i] !== b[i]) return false;
-  }
-  return true;
-}
-function setArray(a, b) {
-  for (let i = 0, l = a.length; i < l; i++) {
-    a[i] = b[i];
-  }
-}
-var warnCount = 0;
-function warn(message) {
-  if (warnCount > 100) return;
-  console.warn(message);
-  warnCount++;
-  if (warnCount > 100) console.warn("More than 100 program warnings - stopping logs.");
-}
-
-// node_modules/ogl/src/core/Renderer.js
-var tempVec32 = /* @__PURE__ */ new Vec3();
-var ID3 = 1;
-var Renderer = class {
-  constructor({
-    canvas = document.createElement("canvas"),
-    width = 300,
-    height = 150,
-    dpr = 1,
-    alpha = false,
-    depth = true,
-    stencil = false,
-    antialias = false,
-    premultipliedAlpha = false,
-    preserveDrawingBuffer = false,
-    powerPreference = "default",
-    autoClear = true,
-    webgl = 2
-  } = {}) {
-    const attributes = { alpha, depth, stencil, antialias, premultipliedAlpha, preserveDrawingBuffer, powerPreference };
-    this.dpr = dpr;
-    this.alpha = alpha;
-    this.color = true;
-    this.depth = depth;
-    this.stencil = stencil;
-    this.premultipliedAlpha = premultipliedAlpha;
-    this.autoClear = autoClear;
-    this.id = ID3++;
-    if (webgl === 2) this.gl = canvas.getContext("webgl2", attributes);
-    this.isWebgl2 = !!this.gl;
-    if (!this.gl) this.gl = canvas.getContext("webgl", attributes);
-    if (!this.gl) console.error("unable to create webgl context");
-    this.gl.renderer = this;
-    this.setSize(width, height);
-    this.state = {};
-    this.state.blendFunc = { src: this.gl.ONE, dst: this.gl.ZERO };
-    this.state.blendEquation = { modeRGB: this.gl.FUNC_ADD };
-    this.state.cullFace = false;
-    this.state.frontFace = this.gl.CCW;
-    this.state.depthMask = true;
-    this.state.depthFunc = this.gl.LEQUAL;
-    this.state.premultiplyAlpha = false;
-    this.state.flipY = false;
-    this.state.unpackAlignment = 4;
-    this.state.framebuffer = null;
-    this.state.viewport = { x: 0, y: 0, width: null, height: null };
-    this.state.textureUnits = [];
-    this.state.activeTextureUnit = 0;
-    this.state.boundBuffer = null;
-    this.state.uniformLocations = /* @__PURE__ */ new Map();
-    this.state.currentProgram = null;
-    this.extensions = {};
-    if (this.isWebgl2) {
-      this.getExtension("EXT_color_buffer_float");
-      this.getExtension("OES_texture_float_linear");
-    } else {
-      this.getExtension("OES_texture_float");
-      this.getExtension("OES_texture_float_linear");
-      this.getExtension("OES_texture_half_float");
-      this.getExtension("OES_texture_half_float_linear");
-      this.getExtension("OES_element_index_uint");
-      this.getExtension("OES_standard_derivatives");
-      this.getExtension("EXT_sRGB");
-      this.getExtension("WEBGL_depth_texture");
-      this.getExtension("WEBGL_draw_buffers");
-    }
-    this.getExtension("WEBGL_compressed_texture_astc");
-    this.getExtension("EXT_texture_compression_bptc");
-    this.getExtension("WEBGL_compressed_texture_s3tc");
-    this.getExtension("WEBGL_compressed_texture_etc1");
-    this.getExtension("WEBGL_compressed_texture_pvrtc");
-    this.getExtension("WEBKIT_WEBGL_compressed_texture_pvrtc");
-    this.vertexAttribDivisor = this.getExtension("ANGLE_instanced_arrays", "vertexAttribDivisor", "vertexAttribDivisorANGLE");
-    this.drawArraysInstanced = this.getExtension("ANGLE_instanced_arrays", "drawArraysInstanced", "drawArraysInstancedANGLE");
-    this.drawElementsInstanced = this.getExtension("ANGLE_instanced_arrays", "drawElementsInstanced", "drawElementsInstancedANGLE");
-    this.createVertexArray = this.getExtension("OES_vertex_array_object", "createVertexArray", "createVertexArrayOES");
-    this.bindVertexArray = this.getExtension("OES_vertex_array_object", "bindVertexArray", "bindVertexArrayOES");
-    this.deleteVertexArray = this.getExtension("OES_vertex_array_object", "deleteVertexArray", "deleteVertexArrayOES");
-    this.drawBuffers = this.getExtension("WEBGL_draw_buffers", "drawBuffers", "drawBuffersWEBGL");
-    this.parameters = {};
-    this.parameters.maxTextureUnits = this.gl.getParameter(this.gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS);
-    this.parameters.maxAnisotropy = this.getExtension("EXT_texture_filter_anisotropic") ? this.gl.getParameter(this.getExtension("EXT_texture_filter_anisotropic").MAX_TEXTURE_MAX_ANISOTROPY_EXT) : 0;
-  }
-  setSize(width, height) {
-    this.width = width;
-    this.height = height;
-    this.gl.canvas.width = width * this.dpr;
-    this.gl.canvas.height = height * this.dpr;
-    if (!this.gl.canvas.style) return;
-    Object.assign(this.gl.canvas.style, {
-      width: width + "px",
-      height: height + "px"
-    });
-  }
-  setViewport(width, height, x = 0, y = 0) {
-    if (this.state.viewport.width === width && this.state.viewport.height === height) return;
-    this.state.viewport.width = width;
-    this.state.viewport.height = height;
-    this.state.viewport.x = x;
-    this.state.viewport.y = y;
-    this.gl.viewport(x, y, width, height);
-  }
-  setScissor(width, height, x = 0, y = 0) {
-    this.gl.scissor(x, y, width, height);
-  }
-  enable(id) {
-    if (this.state[id] === true) return;
-    this.gl.enable(id);
-    this.state[id] = true;
-  }
-  disable(id) {
-    if (this.state[id] === false) return;
-    this.gl.disable(id);
-    this.state[id] = false;
-  }
-  setBlendFunc(src, dst, srcAlpha, dstAlpha) {
-    if (this.state.blendFunc.src === src && this.state.blendFunc.dst === dst && this.state.blendFunc.srcAlpha === srcAlpha && this.state.blendFunc.dstAlpha === dstAlpha)
-      return;
-    this.state.blendFunc.src = src;
-    this.state.blendFunc.dst = dst;
-    this.state.blendFunc.srcAlpha = srcAlpha;
-    this.state.blendFunc.dstAlpha = dstAlpha;
-    if (srcAlpha !== void 0) this.gl.blendFuncSeparate(src, dst, srcAlpha, dstAlpha);
-    else this.gl.blendFunc(src, dst);
-  }
-  setBlendEquation(modeRGB, modeAlpha) {
-    modeRGB = modeRGB || this.gl.FUNC_ADD;
-    if (this.state.blendEquation.modeRGB === modeRGB && this.state.blendEquation.modeAlpha === modeAlpha) return;
-    this.state.blendEquation.modeRGB = modeRGB;
-    this.state.blendEquation.modeAlpha = modeAlpha;
-    if (modeAlpha !== void 0) this.gl.blendEquationSeparate(modeRGB, modeAlpha);
-    else this.gl.blendEquation(modeRGB);
-  }
-  setCullFace(value) {
-    if (this.state.cullFace === value) return;
-    this.state.cullFace = value;
-    this.gl.cullFace(value);
-  }
-  setFrontFace(value) {
-    if (this.state.frontFace === value) return;
-    this.state.frontFace = value;
-    this.gl.frontFace(value);
-  }
-  setDepthMask(value) {
-    if (this.state.depthMask === value) return;
-    this.state.depthMask = value;
-    this.gl.depthMask(value);
-  }
-  setDepthFunc(value) {
-    if (this.state.depthFunc === value) return;
-    this.state.depthFunc = value;
-    this.gl.depthFunc(value);
-  }
-  setStencilMask(value) {
-    if (this.state.stencilMask === value) return;
-    this.state.stencilMask = value;
-    this.gl.stencilMask(value);
-  }
-  setStencilFunc(func, ref2, mask) {
-    if (this.state.stencilFunc === func && this.state.stencilRef === ref2 && this.state.stencilFuncMask === mask) return;
-    this.state.stencilFunc = func || this.gl.ALWAYS;
-    this.state.stencilRef = ref2 || 0;
-    this.state.stencilFuncMask = mask || 0;
-    this.gl.stencilFunc(func || this.gl.ALWAYS, ref2 || 0, mask || 0);
-  }
-  setStencilOp(stencilFail, depthFail, depthPass) {
-    if (this.state.stencilFail === stencilFail && this.state.stencilDepthFail === depthFail && this.state.stencilDepthPass === depthPass) return;
-    this.state.stencilFail = stencilFail;
-    this.state.stencilDepthFail = depthFail;
-    this.state.stencilDepthPass = depthPass;
-    this.gl.stencilOp(stencilFail, depthFail, depthPass);
-  }
-  activeTexture(value) {
-    if (this.state.activeTextureUnit === value) return;
-    this.state.activeTextureUnit = value;
-    this.gl.activeTexture(this.gl.TEXTURE0 + value);
-  }
-  bindFramebuffer({ target = this.gl.FRAMEBUFFER, buffer = null } = {}) {
-    if (this.state.framebuffer === buffer) return;
-    this.state.framebuffer = buffer;
-    this.gl.bindFramebuffer(target, buffer);
-  }
-  getExtension(extension, webgl2Func, extFunc) {
-    if (webgl2Func && this.gl[webgl2Func]) return this.gl[webgl2Func].bind(this.gl);
-    if (!this.extensions[extension]) {
-      this.extensions[extension] = this.gl.getExtension(extension);
-    }
-    if (!webgl2Func) return this.extensions[extension];
-    if (!this.extensions[extension]) return null;
-    return this.extensions[extension][extFunc].bind(this.extensions[extension]);
-  }
-  sortOpaque(a, b) {
-    if (a.renderOrder !== b.renderOrder) {
-      return a.renderOrder - b.renderOrder;
-    } else if (a.program.id !== b.program.id) {
-      return a.program.id - b.program.id;
-    } else if (a.zDepth !== b.zDepth) {
-      return a.zDepth - b.zDepth;
-    } else {
-      return b.id - a.id;
-    }
-  }
-  sortTransparent(a, b) {
-    if (a.renderOrder !== b.renderOrder) {
-      return a.renderOrder - b.renderOrder;
-    }
-    if (a.zDepth !== b.zDepth) {
-      return b.zDepth - a.zDepth;
-    } else {
-      return b.id - a.id;
-    }
-  }
-  sortUI(a, b) {
-    if (a.renderOrder !== b.renderOrder) {
-      return a.renderOrder - b.renderOrder;
-    } else if (a.program.id !== b.program.id) {
-      return a.program.id - b.program.id;
-    } else {
-      return b.id - a.id;
-    }
-  }
-  getRenderList({ scene, camera, frustumCull, sort }) {
-    let renderList = [];
-    if (camera && frustumCull) camera.updateFrustum();
-    scene.traverse((node) => {
-      if (!node.visible) return true;
-      if (!node.draw) return;
-      if (frustumCull && node.frustumCulled && camera) {
-        if (!camera.frustumIntersectsMesh(node)) return;
-      }
-      renderList.push(node);
-    });
-    if (sort) {
-      const opaque = [];
-      const transparent = [];
-      const ui = [];
-      renderList.forEach((node) => {
-        if (!node.program.transparent) {
-          opaque.push(node);
-        } else if (node.program.depthTest) {
-          transparent.push(node);
-        } else {
-          ui.push(node);
-        }
-        node.zDepth = 0;
-        if (node.renderOrder !== 0 || !node.program.depthTest || !camera) return;
-        node.worldMatrix.getTranslation(tempVec32);
-        tempVec32.applyMatrix4(camera.projectionViewMatrix);
-        node.zDepth = tempVec32.z;
-      });
-      opaque.sort(this.sortOpaque);
-      transparent.sort(this.sortTransparent);
-      ui.sort(this.sortUI);
-      renderList = opaque.concat(transparent, ui);
-    }
-    return renderList;
-  }
-  render({ scene, camera, target = null, update = true, sort = true, frustumCull = true, clear }) {
-    if (target === null) {
-      this.bindFramebuffer();
-      this.setViewport(this.width * this.dpr, this.height * this.dpr);
-    } else {
-      this.bindFramebuffer(target);
-      this.setViewport(target.width, target.height);
-    }
-    if (clear || this.autoClear && clear !== false) {
-      if (this.depth && (!target || target.depth)) {
-        this.enable(this.gl.DEPTH_TEST);
-        this.setDepthMask(true);
-      }
-      if (this.stencil || (!target || target.stencil)) {
-        this.enable(this.gl.STENCIL_TEST);
-        this.setStencilMask(255);
-      }
-      this.gl.clear(
-        (this.color ? this.gl.COLOR_BUFFER_BIT : 0) | (this.depth ? this.gl.DEPTH_BUFFER_BIT : 0) | (this.stencil ? this.gl.STENCIL_BUFFER_BIT : 0)
-      );
-    }
-    if (update) scene.updateMatrixWorld();
-    if (camera) camera.updateMatrixWorld();
-    const renderList = this.getRenderList({ scene, camera, frustumCull, sort });
-    renderList.forEach((node) => {
-      node.draw({ camera });
-    });
-  }
-};
-
-// node_modules/ogl/src/math/functions/Vec4Func.js
-function copy2(out, a) {
-  out[0] = a[0];
-  out[1] = a[1];
-  out[2] = a[2];
-  out[3] = a[3];
-  return out;
-}
-function set2(out, x, y, z, w) {
-  out[0] = x;
-  out[1] = y;
-  out[2] = z;
-  out[3] = w;
-  return out;
-}
-function normalize4(out, a) {
-  let x = a[0];
-  let y = a[1];
-  let z = a[2];
-  let w = a[3];
-  let len = x * x + y * y + z * z + w * w;
-  if (len > 0) {
-    len = 1 / Math.sqrt(len);
-  }
-  out[0] = x * len;
-  out[1] = y * len;
-  out[2] = z * len;
-  out[3] = w * len;
-  return out;
-}
-function dot2(a, b) {
-  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
-}
-
-// node_modules/ogl/src/math/functions/QuatFunc.js
-function identity(out) {
-  out[0] = 0;
-  out[1] = 0;
-  out[2] = 0;
-  out[3] = 1;
-  return out;
-}
-function setAxisAngle(out, axis, rad) {
-  rad = rad * 0.5;
-  let s = Math.sin(rad);
-  out[0] = s * axis[0];
-  out[1] = s * axis[1];
-  out[2] = s * axis[2];
-  out[3] = Math.cos(rad);
-  return out;
-}
-function multiply2(out, a, b) {
-  let ax = a[0], ay = a[1], az = a[2], aw = a[3];
-  let bx = b[0], by = b[1], bz = b[2], bw = b[3];
-  out[0] = ax * bw + aw * bx + ay * bz - az * by;
-  out[1] = ay * bw + aw * by + az * bx - ax * bz;
-  out[2] = az * bw + aw * bz + ax * by - ay * bx;
-  out[3] = aw * bw - ax * bx - ay * by - az * bz;
-  return out;
-}
-function rotateX(out, a, rad) {
-  rad *= 0.5;
-  let ax = a[0], ay = a[1], az = a[2], aw = a[3];
-  let bx = Math.sin(rad), bw = Math.cos(rad);
-  out[0] = ax * bw + aw * bx;
-  out[1] = ay * bw + az * bx;
-  out[2] = az * bw - ay * bx;
-  out[3] = aw * bw - ax * bx;
-  return out;
-}
-function rotateY(out, a, rad) {
-  rad *= 0.5;
-  let ax = a[0], ay = a[1], az = a[2], aw = a[3];
-  let by = Math.sin(rad), bw = Math.cos(rad);
-  out[0] = ax * bw - az * by;
-  out[1] = ay * bw + aw * by;
-  out[2] = az * bw + ax * by;
-  out[3] = aw * bw - ay * by;
-  return out;
-}
-function rotateZ(out, a, rad) {
-  rad *= 0.5;
-  let ax = a[0], ay = a[1], az = a[2], aw = a[3];
-  let bz = Math.sin(rad), bw = Math.cos(rad);
-  out[0] = ax * bw + ay * bz;
-  out[1] = ay * bw - ax * bz;
-  out[2] = az * bw + aw * bz;
-  out[3] = aw * bw - az * bz;
-  return out;
-}
-function slerp(out, a, b, t) {
-  let ax = a[0], ay = a[1], az = a[2], aw = a[3];
-  let bx = b[0], by = b[1], bz = b[2], bw = b[3];
-  let omega, cosom, sinom, scale0, scale1;
-  cosom = ax * bx + ay * by + az * bz + aw * bw;
-  if (cosom < 0) {
-    cosom = -cosom;
-    bx = -bx;
-    by = -by;
-    bz = -bz;
-    bw = -bw;
-  }
-  if (1 - cosom > 1e-6) {
-    omega = Math.acos(cosom);
-    sinom = Math.sin(omega);
-    scale0 = Math.sin((1 - t) * omega) / sinom;
-    scale1 = Math.sin(t * omega) / sinom;
-  } else {
-    scale0 = 1 - t;
-    scale1 = t;
-  }
-  out[0] = scale0 * ax + scale1 * bx;
-  out[1] = scale0 * ay + scale1 * by;
-  out[2] = scale0 * az + scale1 * bz;
-  out[3] = scale0 * aw + scale1 * bw;
-  return out;
-}
-function invert(out, a) {
-  let a0 = a[0], a1 = a[1], a2 = a[2], a3 = a[3];
-  let dot4 = a0 * a0 + a1 * a1 + a2 * a2 + a3 * a3;
-  let invDot = dot4 ? 1 / dot4 : 0;
-  out[0] = -a0 * invDot;
-  out[1] = -a1 * invDot;
-  out[2] = -a2 * invDot;
-  out[3] = a3 * invDot;
-  return out;
-}
-function conjugate(out, a) {
-  out[0] = -a[0];
-  out[1] = -a[1];
-  out[2] = -a[2];
-  out[3] = a[3];
-  return out;
-}
-function fromMat3(out, m) {
-  let fTrace = m[0] + m[4] + m[8];
-  let fRoot;
-  if (fTrace > 0) {
-    fRoot = Math.sqrt(fTrace + 1);
-    out[3] = 0.5 * fRoot;
-    fRoot = 0.5 / fRoot;
-    out[0] = (m[5] - m[7]) * fRoot;
-    out[1] = (m[6] - m[2]) * fRoot;
-    out[2] = (m[1] - m[3]) * fRoot;
-  } else {
-    let i = 0;
-    if (m[4] > m[0]) i = 1;
-    if (m[8] > m[i * 3 + i]) i = 2;
-    let j = (i + 1) % 3;
-    let k = (i + 2) % 3;
-    fRoot = Math.sqrt(m[i * 3 + i] - m[j * 3 + j] - m[k * 3 + k] + 1);
-    out[i] = 0.5 * fRoot;
-    fRoot = 0.5 / fRoot;
-    out[3] = (m[j * 3 + k] - m[k * 3 + j]) * fRoot;
-    out[j] = (m[j * 3 + i] + m[i * 3 + j]) * fRoot;
-    out[k] = (m[k * 3 + i] + m[i * 3 + k]) * fRoot;
-  }
-  return out;
-}
-function fromEuler(out, euler, order = "YXZ") {
-  let sx = Math.sin(euler[0] * 0.5);
-  let cx = Math.cos(euler[0] * 0.5);
-  let sy = Math.sin(euler[1] * 0.5);
-  let cy = Math.cos(euler[1] * 0.5);
-  let sz = Math.sin(euler[2] * 0.5);
-  let cz = Math.cos(euler[2] * 0.5);
-  if (order === "XYZ") {
-    out[0] = sx * cy * cz + cx * sy * sz;
-    out[1] = cx * sy * cz - sx * cy * sz;
-    out[2] = cx * cy * sz + sx * sy * cz;
-    out[3] = cx * cy * cz - sx * sy * sz;
-  } else if (order === "YXZ") {
-    out[0] = sx * cy * cz + cx * sy * sz;
-    out[1] = cx * sy * cz - sx * cy * sz;
-    out[2] = cx * cy * sz - sx * sy * cz;
-    out[3] = cx * cy * cz + sx * sy * sz;
-  } else if (order === "ZXY") {
-    out[0] = sx * cy * cz - cx * sy * sz;
-    out[1] = cx * sy * cz + sx * cy * sz;
-    out[2] = cx * cy * sz + sx * sy * cz;
-    out[3] = cx * cy * cz - sx * sy * sz;
-  } else if (order === "ZYX") {
-    out[0] = sx * cy * cz - cx * sy * sz;
-    out[1] = cx * sy * cz + sx * cy * sz;
-    out[2] = cx * cy * sz - sx * sy * cz;
-    out[3] = cx * cy * cz + sx * sy * sz;
-  } else if (order === "YZX") {
-    out[0] = sx * cy * cz + cx * sy * sz;
-    out[1] = cx * sy * cz + sx * cy * sz;
-    out[2] = cx * cy * sz - sx * sy * cz;
-    out[3] = cx * cy * cz - sx * sy * sz;
-  } else if (order === "XZY") {
-    out[0] = sx * cy * cz - cx * sy * sz;
-    out[1] = cx * sy * cz - sx * cy * sz;
-    out[2] = cx * cy * sz + sx * sy * cz;
-    out[3] = cx * cy * cz + sx * sy * sz;
-  }
-  return out;
-}
-var copy3 = copy2;
-var set3 = set2;
-var dot3 = dot2;
-var normalize5 = normalize4;
-
-// node_modules/ogl/src/math/Quat.js
-var Quat = class extends Array {
-  constructor(x = 0, y = 0, z = 0, w = 1) {
-    super(x, y, z, w);
-    this.onChange = () => {
-    };
-    this._target = this;
-    const triggerProps = ["0", "1", "2", "3"];
-    return new Proxy(this, {
-      set(target, property) {
-        const success = Reflect.set(...arguments);
-        if (success && triggerProps.includes(property)) target.onChange();
-        return success;
-      }
-    });
-  }
-  get x() {
-    return this[0];
-  }
-  get y() {
-    return this[1];
-  }
-  get z() {
-    return this[2];
-  }
-  get w() {
-    return this[3];
-  }
-  set x(v) {
-    this._target[0] = v;
-    this.onChange();
-  }
-  set y(v) {
-    this._target[1] = v;
-    this.onChange();
-  }
-  set z(v) {
-    this._target[2] = v;
-    this.onChange();
-  }
-  set w(v) {
-    this._target[3] = v;
-    this.onChange();
-  }
-  identity() {
-    identity(this._target);
-    this.onChange();
-    return this;
-  }
-  set(x, y, z, w) {
-    if (x.length) return this.copy(x);
-    set3(this._target, x, y, z, w);
-    this.onChange();
-    return this;
-  }
-  rotateX(a) {
-    rotateX(this._target, this._target, a);
-    this.onChange();
-    return this;
-  }
-  rotateY(a) {
-    rotateY(this._target, this._target, a);
-    this.onChange();
-    return this;
-  }
-  rotateZ(a) {
-    rotateZ(this._target, this._target, a);
-    this.onChange();
-    return this;
-  }
-  inverse(q = this._target) {
-    invert(this._target, q);
-    this.onChange();
-    return this;
-  }
-  conjugate(q = this._target) {
-    conjugate(this._target, q);
-    this.onChange();
-    return this;
-  }
-  copy(q) {
-    copy3(this._target, q);
-    this.onChange();
-    return this;
-  }
-  normalize(q = this._target) {
-    normalize5(this._target, q);
-    this.onChange();
-    return this;
-  }
-  multiply(qA, qB) {
-    if (qB) {
-      multiply2(this._target, qA, qB);
-    } else {
-      multiply2(this._target, this._target, qA);
-    }
-    this.onChange();
-    return this;
-  }
-  dot(v) {
-    return dot3(this._target, v);
-  }
-  fromMatrix3(matrix3) {
-    fromMat3(this._target, matrix3);
-    this.onChange();
-    return this;
-  }
-  fromEuler(euler, isInternal) {
-    fromEuler(this._target, euler, euler.order);
-    if (!isInternal) this.onChange();
-    return this;
-  }
-  fromAxisAngle(axis, a) {
-    setAxisAngle(this._target, axis, a);
-    this.onChange();
-    return this;
-  }
-  slerp(q, t) {
-    slerp(this._target, this._target, q, t);
-    this.onChange();
-    return this;
-  }
-  fromArray(a, o = 0) {
-    this._target[0] = a[o];
-    this._target[1] = a[o + 1];
-    this._target[2] = a[o + 2];
-    this._target[3] = a[o + 3];
-    this.onChange();
-    return this;
-  }
-  toArray(a = [], o = 0) {
-    a[o] = this[0];
-    a[o + 1] = this[1];
-    a[o + 2] = this[2];
-    a[o + 3] = this[3];
-    return a;
-  }
-};
-
-// node_modules/ogl/src/math/functions/Mat4Func.js
-var EPSILON = 1e-6;
-function copy4(out, a) {
-  out[0] = a[0];
-  out[1] = a[1];
-  out[2] = a[2];
-  out[3] = a[3];
-  out[4] = a[4];
-  out[5] = a[5];
-  out[6] = a[6];
-  out[7] = a[7];
-  out[8] = a[8];
-  out[9] = a[9];
-  out[10] = a[10];
-  out[11] = a[11];
-  out[12] = a[12];
-  out[13] = a[13];
-  out[14] = a[14];
-  out[15] = a[15];
-  return out;
-}
-function set4(out, m00, m01, m02, m03, m10, m11, m12, m13, m20, m21, m22, m23, m30, m31, m32, m33) {
-  out[0] = m00;
-  out[1] = m01;
-  out[2] = m02;
-  out[3] = m03;
-  out[4] = m10;
-  out[5] = m11;
-  out[6] = m12;
-  out[7] = m13;
-  out[8] = m20;
-  out[9] = m21;
-  out[10] = m22;
-  out[11] = m23;
-  out[12] = m30;
-  out[13] = m31;
-  out[14] = m32;
-  out[15] = m33;
-  return out;
-}
-function identity2(out) {
-  out[0] = 1;
-  out[1] = 0;
-  out[2] = 0;
-  out[3] = 0;
-  out[4] = 0;
-  out[5] = 1;
-  out[6] = 0;
-  out[7] = 0;
-  out[8] = 0;
-  out[9] = 0;
-  out[10] = 1;
-  out[11] = 0;
-  out[12] = 0;
-  out[13] = 0;
-  out[14] = 0;
-  out[15] = 1;
-  return out;
-}
-function invert2(out, a) {
-  let a00 = a[0], a01 = a[1], a02 = a[2], a03 = a[3];
-  let a10 = a[4], a11 = a[5], a12 = a[6], a13 = a[7];
-  let a20 = a[8], a21 = a[9], a22 = a[10], a23 = a[11];
-  let a30 = a[12], a31 = a[13], a32 = a[14], a33 = a[15];
-  let b00 = a00 * a11 - a01 * a10;
-  let b01 = a00 * a12 - a02 * a10;
-  let b02 = a00 * a13 - a03 * a10;
-  let b03 = a01 * a12 - a02 * a11;
-  let b04 = a01 * a13 - a03 * a11;
-  let b05 = a02 * a13 - a03 * a12;
-  let b06 = a20 * a31 - a21 * a30;
-  let b07 = a20 * a32 - a22 * a30;
-  let b08 = a20 * a33 - a23 * a30;
-  let b09 = a21 * a32 - a22 * a31;
-  let b10 = a21 * a33 - a23 * a31;
-  let b11 = a22 * a33 - a23 * a32;
-  let det = b00 * b11 - b01 * b10 + b02 * b09 + b03 * b08 - b04 * b07 + b05 * b06;
-  if (!det) {
-    return null;
-  }
-  det = 1 / det;
-  out[0] = (a11 * b11 - a12 * b10 + a13 * b09) * det;
-  out[1] = (a02 * b10 - a01 * b11 - a03 * b09) * det;
-  out[2] = (a31 * b05 - a32 * b04 + a33 * b03) * det;
-  out[3] = (a22 * b04 - a21 * b05 - a23 * b03) * det;
-  out[4] = (a12 * b08 - a10 * b11 - a13 * b07) * det;
-  out[5] = (a00 * b11 - a02 * b08 + a03 * b07) * det;
-  out[6] = (a32 * b02 - a30 * b05 - a33 * b01) * det;
-  out[7] = (a20 * b05 - a22 * b02 + a23 * b01) * det;
-  out[8] = (a10 * b10 - a11 * b08 + a13 * b06) * det;
-  out[9] = (a01 * b08 - a00 * b10 - a03 * b06) * det;
-  out[10] = (a30 * b04 - a31 * b02 + a33 * b00) * det;
-  out[11] = (a21 * b02 - a20 * b04 - a23 * b00) * det;
-  out[12] = (a11 * b07 - a10 * b09 - a12 * b06) * det;
-  out[13] = (a00 * b09 - a01 * b07 + a02 * b06) * det;
-  out[14] = (a31 * b01 - a30 * b03 - a32 * b00) * det;
-  out[15] = (a20 * b03 - a21 * b01 + a22 * b00) * det;
-  return out;
-}
-function determinant(a) {
-  let a00 = a[0], a01 = a[1], a02 = a[2], a03 = a[3];
-  let a10 = a[4], a11 = a[5], a12 = a[6], a13 = a[7];
-  let a20 = a[8], a21 = a[9], a22 = a[10], a23 = a[11];
-  let a30 = a[12], a31 = a[13], a32 = a[14], a33 = a[15];
-  let b00 = a00 * a11 - a01 * a10;
-  let b01 = a00 * a12 - a02 * a10;
-  let b02 = a00 * a13 - a03 * a10;
-  let b03 = a01 * a12 - a02 * a11;
-  let b04 = a01 * a13 - a03 * a11;
-  let b05 = a02 * a13 - a03 * a12;
-  let b06 = a20 * a31 - a21 * a30;
-  let b07 = a20 * a32 - a22 * a30;
-  let b08 = a20 * a33 - a23 * a30;
-  let b09 = a21 * a32 - a22 * a31;
-  let b10 = a21 * a33 - a23 * a31;
-  let b11 = a22 * a33 - a23 * a32;
-  return b00 * b11 - b01 * b10 + b02 * b09 + b03 * b08 - b04 * b07 + b05 * b06;
-}
-function multiply3(out, a, b) {
-  let a00 = a[0], a01 = a[1], a02 = a[2], a03 = a[3];
-  let a10 = a[4], a11 = a[5], a12 = a[6], a13 = a[7];
-  let a20 = a[8], a21 = a[9], a22 = a[10], a23 = a[11];
-  let a30 = a[12], a31 = a[13], a32 = a[14], a33 = a[15];
-  let b0 = b[0], b1 = b[1], b2 = b[2], b3 = b[3];
-  out[0] = b0 * a00 + b1 * a10 + b2 * a20 + b3 * a30;
-  out[1] = b0 * a01 + b1 * a11 + b2 * a21 + b3 * a31;
-  out[2] = b0 * a02 + b1 * a12 + b2 * a22 + b3 * a32;
-  out[3] = b0 * a03 + b1 * a13 + b2 * a23 + b3 * a33;
-  b0 = b[4];
-  b1 = b[5];
-  b2 = b[6];
-  b3 = b[7];
-  out[4] = b0 * a00 + b1 * a10 + b2 * a20 + b3 * a30;
-  out[5] = b0 * a01 + b1 * a11 + b2 * a21 + b3 * a31;
-  out[6] = b0 * a02 + b1 * a12 + b2 * a22 + b3 * a32;
-  out[7] = b0 * a03 + b1 * a13 + b2 * a23 + b3 * a33;
-  b0 = b[8];
-  b1 = b[9];
-  b2 = b[10];
-  b3 = b[11];
-  out[8] = b0 * a00 + b1 * a10 + b2 * a20 + b3 * a30;
-  out[9] = b0 * a01 + b1 * a11 + b2 * a21 + b3 * a31;
-  out[10] = b0 * a02 + b1 * a12 + b2 * a22 + b3 * a32;
-  out[11] = b0 * a03 + b1 * a13 + b2 * a23 + b3 * a33;
-  b0 = b[12];
-  b1 = b[13];
-  b2 = b[14];
-  b3 = b[15];
-  out[12] = b0 * a00 + b1 * a10 + b2 * a20 + b3 * a30;
-  out[13] = b0 * a01 + b1 * a11 + b2 * a21 + b3 * a31;
-  out[14] = b0 * a02 + b1 * a12 + b2 * a22 + b3 * a32;
-  out[15] = b0 * a03 + b1 * a13 + b2 * a23 + b3 * a33;
-  return out;
-}
-function translate(out, a, v) {
-  let x = v[0], y = v[1], z = v[2];
-  let a00, a01, a02, a03;
-  let a10, a11, a12, a13;
-  let a20, a21, a22, a23;
-  if (a === out) {
-    out[12] = a[0] * x + a[4] * y + a[8] * z + a[12];
-    out[13] = a[1] * x + a[5] * y + a[9] * z + a[13];
-    out[14] = a[2] * x + a[6] * y + a[10] * z + a[14];
-    out[15] = a[3] * x + a[7] * y + a[11] * z + a[15];
-  } else {
-    a00 = a[0];
-    a01 = a[1];
-    a02 = a[2];
-    a03 = a[3];
-    a10 = a[4];
-    a11 = a[5];
-    a12 = a[6];
-    a13 = a[7];
-    a20 = a[8];
-    a21 = a[9];
-    a22 = a[10];
-    a23 = a[11];
-    out[0] = a00;
-    out[1] = a01;
-    out[2] = a02;
-    out[3] = a03;
-    out[4] = a10;
-    out[5] = a11;
-    out[6] = a12;
-    out[7] = a13;
-    out[8] = a20;
-    out[9] = a21;
-    out[10] = a22;
-    out[11] = a23;
-    out[12] = a00 * x + a10 * y + a20 * z + a[12];
-    out[13] = a01 * x + a11 * y + a21 * z + a[13];
-    out[14] = a02 * x + a12 * y + a22 * z + a[14];
-    out[15] = a03 * x + a13 * y + a23 * z + a[15];
-  }
-  return out;
-}
-function scale3(out, a, v) {
-  let x = v[0], y = v[1], z = v[2];
-  out[0] = a[0] * x;
-  out[1] = a[1] * x;
-  out[2] = a[2] * x;
-  out[3] = a[3] * x;
-  out[4] = a[4] * y;
-  out[5] = a[5] * y;
-  out[6] = a[6] * y;
-  out[7] = a[7] * y;
-  out[8] = a[8] * z;
-  out[9] = a[9] * z;
-  out[10] = a[10] * z;
-  out[11] = a[11] * z;
-  out[12] = a[12];
-  out[13] = a[13];
-  out[14] = a[14];
-  out[15] = a[15];
-  return out;
-}
-function rotate(out, a, rad, axis) {
-  let x = axis[0], y = axis[1], z = axis[2];
-  let len = Math.hypot(x, y, z);
-  let s, c, t;
-  let a00, a01, a02, a03;
-  let a10, a11, a12, a13;
-  let a20, a21, a22, a23;
-  let b00, b01, b02;
-  let b10, b11, b12;
-  let b20, b21, b22;
-  if (Math.abs(len) < EPSILON) {
-    return null;
-  }
-  len = 1 / len;
-  x *= len;
-  y *= len;
-  z *= len;
-  s = Math.sin(rad);
-  c = Math.cos(rad);
-  t = 1 - c;
-  a00 = a[0];
-  a01 = a[1];
-  a02 = a[2];
-  a03 = a[3];
-  a10 = a[4];
-  a11 = a[5];
-  a12 = a[6];
-  a13 = a[7];
-  a20 = a[8];
-  a21 = a[9];
-  a22 = a[10];
-  a23 = a[11];
-  b00 = x * x * t + c;
-  b01 = y * x * t + z * s;
-  b02 = z * x * t - y * s;
-  b10 = x * y * t - z * s;
-  b11 = y * y * t + c;
-  b12 = z * y * t + x * s;
-  b20 = x * z * t + y * s;
-  b21 = y * z * t - x * s;
-  b22 = z * z * t + c;
-  out[0] = a00 * b00 + a10 * b01 + a20 * b02;
-  out[1] = a01 * b00 + a11 * b01 + a21 * b02;
-  out[2] = a02 * b00 + a12 * b01 + a22 * b02;
-  out[3] = a03 * b00 + a13 * b01 + a23 * b02;
-  out[4] = a00 * b10 + a10 * b11 + a20 * b12;
-  out[5] = a01 * b10 + a11 * b11 + a21 * b12;
-  out[6] = a02 * b10 + a12 * b11 + a22 * b12;
-  out[7] = a03 * b10 + a13 * b11 + a23 * b12;
-  out[8] = a00 * b20 + a10 * b21 + a20 * b22;
-  out[9] = a01 * b20 + a11 * b21 + a21 * b22;
-  out[10] = a02 * b20 + a12 * b21 + a22 * b22;
-  out[11] = a03 * b20 + a13 * b21 + a23 * b22;
-  if (a !== out) {
-    out[12] = a[12];
-    out[13] = a[13];
-    out[14] = a[14];
-    out[15] = a[15];
-  }
-  return out;
-}
-function getTranslation(out, mat) {
-  out[0] = mat[12];
-  out[1] = mat[13];
-  out[2] = mat[14];
-  return out;
-}
-function getScaling(out, mat) {
-  let m11 = mat[0];
-  let m12 = mat[1];
-  let m13 = mat[2];
-  let m21 = mat[4];
-  let m22 = mat[5];
-  let m23 = mat[6];
-  let m31 = mat[8];
-  let m32 = mat[9];
-  let m33 = mat[10];
-  out[0] = Math.hypot(m11, m12, m13);
-  out[1] = Math.hypot(m21, m22, m23);
-  out[2] = Math.hypot(m31, m32, m33);
-  return out;
-}
-function getMaxScaleOnAxis(mat) {
-  let m11 = mat[0];
-  let m12 = mat[1];
-  let m13 = mat[2];
-  let m21 = mat[4];
-  let m22 = mat[5];
-  let m23 = mat[6];
-  let m31 = mat[8];
-  let m32 = mat[9];
-  let m33 = mat[10];
-  const x = m11 * m11 + m12 * m12 + m13 * m13;
-  const y = m21 * m21 + m22 * m22 + m23 * m23;
-  const z = m31 * m31 + m32 * m32 + m33 * m33;
-  return Math.sqrt(Math.max(x, y, z));
-}
-var getRotation = /* @__PURE__ */ (function() {
-  const temp = [1, 1, 1];
-  return function(out, mat) {
-    let scaling = temp;
-    getScaling(scaling, mat);
-    let is1 = 1 / scaling[0];
-    let is2 = 1 / scaling[1];
-    let is3 = 1 / scaling[2];
-    let sm11 = mat[0] * is1;
-    let sm12 = mat[1] * is2;
-    let sm13 = mat[2] * is3;
-    let sm21 = mat[4] * is1;
-    let sm22 = mat[5] * is2;
-    let sm23 = mat[6] * is3;
-    let sm31 = mat[8] * is1;
-    let sm32 = mat[9] * is2;
-    let sm33 = mat[10] * is3;
-    let trace = sm11 + sm22 + sm33;
-    let S = 0;
-    if (trace > 0) {
-      S = Math.sqrt(trace + 1) * 2;
-      out[3] = 0.25 * S;
-      out[0] = (sm23 - sm32) / S;
-      out[1] = (sm31 - sm13) / S;
-      out[2] = (sm12 - sm21) / S;
-    } else if (sm11 > sm22 && sm11 > sm33) {
-      S = Math.sqrt(1 + sm11 - sm22 - sm33) * 2;
-      out[3] = (sm23 - sm32) / S;
-      out[0] = 0.25 * S;
-      out[1] = (sm12 + sm21) / S;
-      out[2] = (sm31 + sm13) / S;
-    } else if (sm22 > sm33) {
-      S = Math.sqrt(1 + sm22 - sm11 - sm33) * 2;
-      out[3] = (sm31 - sm13) / S;
-      out[0] = (sm12 + sm21) / S;
-      out[1] = 0.25 * S;
-      out[2] = (sm23 + sm32) / S;
-    } else {
-      S = Math.sqrt(1 + sm33 - sm11 - sm22) * 2;
-      out[3] = (sm12 - sm21) / S;
-      out[0] = (sm31 + sm13) / S;
-      out[1] = (sm23 + sm32) / S;
-      out[2] = 0.25 * S;
-    }
-    return out;
-  };
-})();
-function decompose(srcMat, dstRotation, dstTranslation, dstScale) {
-  let sx = length([srcMat[0], srcMat[1], srcMat[2]]);
-  const sy = length([srcMat[4], srcMat[5], srcMat[6]]);
-  const sz = length([srcMat[8], srcMat[9], srcMat[10]]);
-  const det = determinant(srcMat);
-  if (det < 0) sx = -sx;
-  dstTranslation[0] = srcMat[12];
-  dstTranslation[1] = srcMat[13];
-  dstTranslation[2] = srcMat[14];
-  const _m1 = srcMat.slice();
-  const invSX = 1 / sx;
-  const invSY = 1 / sy;
-  const invSZ = 1 / sz;
-  _m1[0] *= invSX;
-  _m1[1] *= invSX;
-  _m1[2] *= invSX;
-  _m1[4] *= invSY;
-  _m1[5] *= invSY;
-  _m1[6] *= invSY;
-  _m1[8] *= invSZ;
-  _m1[9] *= invSZ;
-  _m1[10] *= invSZ;
-  getRotation(dstRotation, _m1);
-  dstScale[0] = sx;
-  dstScale[1] = sy;
-  dstScale[2] = sz;
-}
-function compose(dstMat, srcRotation, srcTranslation, srcScale) {
-  const te = dstMat;
-  const x = srcRotation[0], y = srcRotation[1], z = srcRotation[2], w = srcRotation[3];
-  const x2 = x + x, y2 = y + y, z2 = z + z;
-  const xx = x * x2, xy = x * y2, xz = x * z2;
-  const yy = y * y2, yz = y * z2, zz = z * z2;
-  const wx = w * x2, wy = w * y2, wz = w * z2;
-  const sx = srcScale[0], sy = srcScale[1], sz = srcScale[2];
-  te[0] = (1 - (yy + zz)) * sx;
-  te[1] = (xy + wz) * sx;
-  te[2] = (xz - wy) * sx;
-  te[3] = 0;
-  te[4] = (xy - wz) * sy;
-  te[5] = (1 - (xx + zz)) * sy;
-  te[6] = (yz + wx) * sy;
-  te[7] = 0;
-  te[8] = (xz + wy) * sz;
-  te[9] = (yz - wx) * sz;
-  te[10] = (1 - (xx + yy)) * sz;
-  te[11] = 0;
-  te[12] = srcTranslation[0];
-  te[13] = srcTranslation[1];
-  te[14] = srcTranslation[2];
-  te[15] = 1;
-  return te;
-}
-function fromQuat(out, q) {
-  let x = q[0], y = q[1], z = q[2], w = q[3];
-  let x2 = x + x;
-  let y2 = y + y;
-  let z2 = z + z;
-  let xx = x * x2;
-  let yx = y * x2;
-  let yy = y * y2;
-  let zx = z * x2;
-  let zy = z * y2;
-  let zz = z * z2;
-  let wx = w * x2;
-  let wy = w * y2;
-  let wz = w * z2;
-  out[0] = 1 - yy - zz;
-  out[1] = yx + wz;
-  out[2] = zx - wy;
-  out[3] = 0;
-  out[4] = yx - wz;
-  out[5] = 1 - xx - zz;
-  out[6] = zy + wx;
-  out[7] = 0;
-  out[8] = zx + wy;
-  out[9] = zy - wx;
-  out[10] = 1 - xx - yy;
-  out[11] = 0;
-  out[12] = 0;
-  out[13] = 0;
-  out[14] = 0;
-  out[15] = 1;
-  return out;
-}
-function perspective(out, fovy, aspect, near, far) {
-  let f = 1 / Math.tan(fovy / 2);
-  let nf = 1 / (near - far);
-  out[0] = f / aspect;
-  out[1] = 0;
-  out[2] = 0;
-  out[3] = 0;
-  out[4] = 0;
-  out[5] = f;
-  out[6] = 0;
-  out[7] = 0;
-  out[8] = 0;
-  out[9] = 0;
-  out[10] = (far + near) * nf;
-  out[11] = -1;
-  out[12] = 0;
-  out[13] = 0;
-  out[14] = 2 * far * near * nf;
-  out[15] = 0;
-  return out;
-}
-function ortho(out, left, right, bottom, top, near, far) {
-  let lr = 1 / (left - right);
-  let bt = 1 / (bottom - top);
-  let nf = 1 / (near - far);
-  out[0] = -2 * lr;
-  out[1] = 0;
-  out[2] = 0;
-  out[3] = 0;
-  out[4] = 0;
-  out[5] = -2 * bt;
-  out[6] = 0;
-  out[7] = 0;
-  out[8] = 0;
-  out[9] = 0;
-  out[10] = 2 * nf;
-  out[11] = 0;
-  out[12] = (left + right) * lr;
-  out[13] = (top + bottom) * bt;
-  out[14] = (far + near) * nf;
-  out[15] = 1;
-  return out;
-}
-function targetTo(out, eye, target, up) {
-  let eyex = eye[0], eyey = eye[1], eyez = eye[2], upx = up[0], upy = up[1], upz = up[2];
-  let z0 = eyex - target[0], z1 = eyey - target[1], z2 = eyez - target[2];
-  let len = z0 * z0 + z1 * z1 + z2 * z2;
-  if (len === 0) {
-    z2 = 1;
-  } else {
-    len = 1 / Math.sqrt(len);
-    z0 *= len;
-    z1 *= len;
-    z2 *= len;
-  }
-  let x0 = upy * z2 - upz * z1, x1 = upz * z0 - upx * z2, x2 = upx * z1 - upy * z0;
-  len = x0 * x0 + x1 * x1 + x2 * x2;
-  if (len === 0) {
-    if (upz) {
-      upx += 1e-6;
-    } else if (upy) {
-      upz += 1e-6;
-    } else {
-      upy += 1e-6;
-    }
-    x0 = upy * z2 - upz * z1, x1 = upz * z0 - upx * z2, x2 = upx * z1 - upy * z0;
-    len = x0 * x0 + x1 * x1 + x2 * x2;
-  }
-  len = 1 / Math.sqrt(len);
-  x0 *= len;
-  x1 *= len;
-  x2 *= len;
-  out[0] = x0;
-  out[1] = x1;
-  out[2] = x2;
-  out[3] = 0;
-  out[4] = z1 * x2 - z2 * x1;
-  out[5] = z2 * x0 - z0 * x2;
-  out[6] = z0 * x1 - z1 * x0;
-  out[7] = 0;
-  out[8] = z0;
-  out[9] = z1;
-  out[10] = z2;
-  out[11] = 0;
-  out[12] = eyex;
-  out[13] = eyey;
-  out[14] = eyez;
-  out[15] = 1;
-  return out;
-}
-function add3(out, a, b) {
-  out[0] = a[0] + b[0];
-  out[1] = a[1] + b[1];
-  out[2] = a[2] + b[2];
-  out[3] = a[3] + b[3];
-  out[4] = a[4] + b[4];
-  out[5] = a[5] + b[5];
-  out[6] = a[6] + b[6];
-  out[7] = a[7] + b[7];
-  out[8] = a[8] + b[8];
-  out[9] = a[9] + b[9];
-  out[10] = a[10] + b[10];
-  out[11] = a[11] + b[11];
-  out[12] = a[12] + b[12];
-  out[13] = a[13] + b[13];
-  out[14] = a[14] + b[14];
-  out[15] = a[15] + b[15];
-  return out;
-}
-function subtract2(out, a, b) {
-  out[0] = a[0] - b[0];
-  out[1] = a[1] - b[1];
-  out[2] = a[2] - b[2];
-  out[3] = a[3] - b[3];
-  out[4] = a[4] - b[4];
-  out[5] = a[5] - b[5];
-  out[6] = a[6] - b[6];
-  out[7] = a[7] - b[7];
-  out[8] = a[8] - b[8];
-  out[9] = a[9] - b[9];
-  out[10] = a[10] - b[10];
-  out[11] = a[11] - b[11];
-  out[12] = a[12] - b[12];
-  out[13] = a[13] - b[13];
-  out[14] = a[14] - b[14];
-  out[15] = a[15] - b[15];
-  return out;
-}
-function multiplyScalar(out, a, b) {
-  out[0] = a[0] * b;
-  out[1] = a[1] * b;
-  out[2] = a[2] * b;
-  out[3] = a[3] * b;
-  out[4] = a[4] * b;
-  out[5] = a[5] * b;
-  out[6] = a[6] * b;
-  out[7] = a[7] * b;
-  out[8] = a[8] * b;
-  out[9] = a[9] * b;
-  out[10] = a[10] * b;
-  out[11] = a[11] * b;
-  out[12] = a[12] * b;
-  out[13] = a[13] * b;
-  out[14] = a[14] * b;
-  out[15] = a[15] * b;
-  return out;
-}
-
-// node_modules/ogl/src/math/Mat4.js
-var Mat4 = class extends Array {
-  constructor(m00 = 1, m01 = 0, m02 = 0, m03 = 0, m10 = 0, m11 = 1, m12 = 0, m13 = 0, m20 = 0, m21 = 0, m22 = 1, m23 = 0, m30 = 0, m31 = 0, m32 = 0, m33 = 1) {
-    super(m00, m01, m02, m03, m10, m11, m12, m13, m20, m21, m22, m23, m30, m31, m32, m33);
-    return this;
-  }
-  get x() {
-    return this[12];
-  }
-  get y() {
-    return this[13];
-  }
-  get z() {
-    return this[14];
-  }
-  get w() {
-    return this[15];
-  }
-  set x(v) {
-    this[12] = v;
-  }
-  set y(v) {
-    this[13] = v;
-  }
-  set z(v) {
-    this[14] = v;
-  }
-  set w(v) {
-    this[15] = v;
-  }
-  set(m00, m01, m02, m03, m10, m11, m12, m13, m20, m21, m22, m23, m30, m31, m32, m33) {
-    if (m00.length) return this.copy(m00);
-    set4(this, m00, m01, m02, m03, m10, m11, m12, m13, m20, m21, m22, m23, m30, m31, m32, m33);
-    return this;
-  }
-  translate(v, m = this) {
-    translate(this, m, v);
-    return this;
-  }
-  rotate(v, axis, m = this) {
-    rotate(this, m, v, axis);
-    return this;
-  }
-  scale(v, m = this) {
-    scale3(this, m, typeof v === "number" ? [v, v, v] : v);
-    return this;
-  }
-  add(ma, mb) {
-    if (mb) add3(this, ma, mb);
-    else add3(this, this, ma);
-    return this;
-  }
-  sub(ma, mb) {
-    if (mb) subtract2(this, ma, mb);
-    else subtract2(this, this, ma);
-    return this;
-  }
-  multiply(ma, mb) {
-    if (!ma.length) {
-      multiplyScalar(this, this, ma);
-    } else if (mb) {
-      multiply3(this, ma, mb);
-    } else {
-      multiply3(this, this, ma);
-    }
-    return this;
-  }
-  identity() {
-    identity2(this);
-    return this;
-  }
-  copy(m) {
-    copy4(this, m);
-    return this;
-  }
-  fromPerspective({ fov, aspect, near, far } = {}) {
-    perspective(this, fov, aspect, near, far);
-    return this;
-  }
-  fromOrthogonal({ left, right, bottom, top, near, far }) {
-    ortho(this, left, right, bottom, top, near, far);
-    return this;
-  }
-  fromQuaternion(q) {
-    fromQuat(this, q);
-    return this;
-  }
-  setPosition(v) {
-    this.x = v[0];
-    this.y = v[1];
-    this.z = v[2];
-    return this;
-  }
-  inverse(m = this) {
-    invert2(this, m);
-    return this;
-  }
-  compose(q, pos, scale5) {
-    compose(this, q, pos, scale5);
-    return this;
-  }
-  decompose(q, pos, scale5) {
-    decompose(this, q, pos, scale5);
-    return this;
-  }
-  getRotation(q) {
-    getRotation(q, this);
-    return this;
-  }
-  getTranslation(pos) {
-    getTranslation(pos, this);
-    return this;
-  }
-  getScaling(scale5) {
-    getScaling(scale5, this);
-    return this;
-  }
-  getMaxScaleOnAxis() {
-    return getMaxScaleOnAxis(this);
-  }
-  lookAt(eye, target, up) {
-    targetTo(this, eye, target, up);
-    return this;
-  }
-  determinant() {
-    return determinant(this);
-  }
-  fromArray(a, o = 0) {
-    this[0] = a[o];
-    this[1] = a[o + 1];
-    this[2] = a[o + 2];
-    this[3] = a[o + 3];
-    this[4] = a[o + 4];
-    this[5] = a[o + 5];
-    this[6] = a[o + 6];
-    this[7] = a[o + 7];
-    this[8] = a[o + 8];
-    this[9] = a[o + 9];
-    this[10] = a[o + 10];
-    this[11] = a[o + 11];
-    this[12] = a[o + 12];
-    this[13] = a[o + 13];
-    this[14] = a[o + 14];
-    this[15] = a[o + 15];
-    return this;
-  }
-  toArray(a = [], o = 0) {
-    a[o] = this[0];
-    a[o + 1] = this[1];
-    a[o + 2] = this[2];
-    a[o + 3] = this[3];
-    a[o + 4] = this[4];
-    a[o + 5] = this[5];
-    a[o + 6] = this[6];
-    a[o + 7] = this[7];
-    a[o + 8] = this[8];
-    a[o + 9] = this[9];
-    a[o + 10] = this[10];
-    a[o + 11] = this[11];
-    a[o + 12] = this[12];
-    a[o + 13] = this[13];
-    a[o + 14] = this[14];
-    a[o + 15] = this[15];
-    return a;
-  }
-};
-
-// node_modules/ogl/src/math/functions/EulerFunc.js
-function fromRotationMatrix(out, m, order = "YXZ") {
-  if (order === "XYZ") {
-    out[1] = Math.asin(Math.min(Math.max(m[8], -1), 1));
-    if (Math.abs(m[8]) < 0.99999) {
-      out[0] = Math.atan2(-m[9], m[10]);
-      out[2] = Math.atan2(-m[4], m[0]);
-    } else {
-      out[0] = Math.atan2(m[6], m[5]);
-      out[2] = 0;
-    }
-  } else if (order === "YXZ") {
-    out[0] = Math.asin(-Math.min(Math.max(m[9], -1), 1));
-    if (Math.abs(m[9]) < 0.99999) {
-      out[1] = Math.atan2(m[8], m[10]);
-      out[2] = Math.atan2(m[1], m[5]);
-    } else {
-      out[1] = Math.atan2(-m[2], m[0]);
-      out[2] = 0;
-    }
-  } else if (order === "ZXY") {
-    out[0] = Math.asin(Math.min(Math.max(m[6], -1), 1));
-    if (Math.abs(m[6]) < 0.99999) {
-      out[1] = Math.atan2(-m[2], m[10]);
-      out[2] = Math.atan2(-m[4], m[5]);
-    } else {
-      out[1] = 0;
-      out[2] = Math.atan2(m[1], m[0]);
-    }
-  } else if (order === "ZYX") {
-    out[1] = Math.asin(-Math.min(Math.max(m[2], -1), 1));
-    if (Math.abs(m[2]) < 0.99999) {
-      out[0] = Math.atan2(m[6], m[10]);
-      out[2] = Math.atan2(m[1], m[0]);
-    } else {
-      out[0] = 0;
-      out[2] = Math.atan2(-m[4], m[5]);
-    }
-  } else if (order === "YZX") {
-    out[2] = Math.asin(Math.min(Math.max(m[1], -1), 1));
-    if (Math.abs(m[1]) < 0.99999) {
-      out[0] = Math.atan2(-m[9], m[5]);
-      out[1] = Math.atan2(-m[2], m[0]);
-    } else {
-      out[0] = 0;
-      out[1] = Math.atan2(m[8], m[10]);
-    }
-  } else if (order === "XZY") {
-    out[2] = Math.asin(-Math.min(Math.max(m[4], -1), 1));
-    if (Math.abs(m[4]) < 0.99999) {
-      out[0] = Math.atan2(m[6], m[5]);
-      out[1] = Math.atan2(m[8], m[0]);
-    } else {
-      out[0] = Math.atan2(-m[9], m[10]);
-      out[1] = 0;
-    }
-  }
-  return out;
-}
-
-// node_modules/ogl/src/math/Euler.js
-var tmpMat4 = /* @__PURE__ */ new Mat4();
-var Euler = class extends Array {
-  constructor(x = 0, y = x, z = x, order = "YXZ") {
-    super(x, y, z);
-    this.order = order;
-    this.onChange = () => {
-    };
-    this._target = this;
-    const triggerProps = ["0", "1", "2"];
-    return new Proxy(this, {
-      set(target, property) {
-        const success = Reflect.set(...arguments);
-        if (success && triggerProps.includes(property)) target.onChange();
-        return success;
-      }
-    });
-  }
-  get x() {
-    return this[0];
-  }
-  get y() {
-    return this[1];
-  }
-  get z() {
-    return this[2];
-  }
-  set x(v) {
-    this._target[0] = v;
-    this.onChange();
-  }
-  set y(v) {
-    this._target[1] = v;
-    this.onChange();
-  }
-  set z(v) {
-    this._target[2] = v;
-    this.onChange();
-  }
-  set(x, y = x, z = x) {
-    if (x.length) return this.copy(x);
-    this._target[0] = x;
-    this._target[1] = y;
-    this._target[2] = z;
-    this.onChange();
-    return this;
-  }
-  copy(v) {
-    this._target[0] = v[0];
-    this._target[1] = v[1];
-    this._target[2] = v[2];
-    this.onChange();
-    return this;
-  }
-  reorder(order) {
-    this._target.order = order;
-    this.onChange();
-    return this;
-  }
-  fromRotationMatrix(m, order = this.order) {
-    fromRotationMatrix(this._target, m, order);
-    this.onChange();
-    return this;
-  }
-  fromQuaternion(q, order = this.order, isInternal) {
-    tmpMat4.fromQuaternion(q);
-    this._target.fromRotationMatrix(tmpMat4, order);
-    if (!isInternal) this.onChange();
-    return this;
-  }
-  fromArray(a, o = 0) {
-    this._target[0] = a[o];
-    this._target[1] = a[o + 1];
-    this._target[2] = a[o + 2];
-    return this;
-  }
-  toArray(a = [], o = 0) {
-    a[o] = this[0];
-    a[o + 1] = this[1];
-    a[o + 2] = this[2];
-    return a;
-  }
-};
-
-// node_modules/ogl/src/core/Transform.js
-var Transform = class {
-  constructor() {
-    this.parent = null;
-    this.children = [];
-    this.visible = true;
-    this.matrix = new Mat4();
-    this.worldMatrix = new Mat4();
-    this.matrixAutoUpdate = true;
-    this.worldMatrixNeedsUpdate = false;
-    this.position = new Vec3();
-    this.quaternion = new Quat();
-    this.scale = new Vec3(1);
-    this.rotation = new Euler();
-    this.up = new Vec3(0, 1, 0);
-    this.rotation._target.onChange = () => this.quaternion.fromEuler(this.rotation, true);
-    this.quaternion._target.onChange = () => this.rotation.fromQuaternion(this.quaternion, void 0, true);
-  }
-  setParent(parent, notifyParent = true) {
-    if (this.parent && parent !== this.parent) this.parent.removeChild(this, false);
-    this.parent = parent;
-    if (notifyParent && parent) parent.addChild(this, false);
-  }
-  addChild(child, notifyChild = true) {
-    if (!~this.children.indexOf(child)) this.children.push(child);
-    if (notifyChild) child.setParent(this, false);
-  }
-  removeChild(child, notifyChild = true) {
-    if (!!~this.children.indexOf(child)) this.children.splice(this.children.indexOf(child), 1);
-    if (notifyChild) child.setParent(null, false);
-  }
-  updateMatrixWorld(force) {
-    if (this.matrixAutoUpdate) this.updateMatrix();
-    if (this.worldMatrixNeedsUpdate || force) {
-      if (this.parent === null) this.worldMatrix.copy(this.matrix);
-      else this.worldMatrix.multiply(this.parent.worldMatrix, this.matrix);
-      this.worldMatrixNeedsUpdate = false;
-      force = true;
-    }
-    for (let i = 0, l = this.children.length; i < l; i++) {
-      this.children[i].updateMatrixWorld(force);
-    }
-  }
-  updateMatrix() {
-    this.matrix.compose(this.quaternion, this.position, this.scale);
-    this.worldMatrixNeedsUpdate = true;
-  }
-  traverse(callback) {
-    if (callback(this)) return;
-    for (let i = 0, l = this.children.length; i < l; i++) {
-      this.children[i].traverse(callback);
-    }
-  }
-  decompose() {
-    this.matrix.decompose(this.quaternion._target, this.position, this.scale);
-    this.rotation.fromQuaternion(this.quaternion);
-  }
-  lookAt(target, invert4 = false) {
-    if (invert4) this.matrix.lookAt(this.position, target, this.up);
-    else this.matrix.lookAt(target, this.position, this.up);
-    this.matrix.getRotation(this.quaternion._target);
-    this.rotation.fromQuaternion(this.quaternion);
-  }
-};
-
-// node_modules/ogl/src/math/functions/Mat3Func.js
-function fromMat4(out, a) {
-  out[0] = a[0];
-  out[1] = a[1];
-  out[2] = a[2];
-  out[3] = a[4];
-  out[4] = a[5];
-  out[5] = a[6];
-  out[6] = a[8];
-  out[7] = a[9];
-  out[8] = a[10];
-  return out;
-}
-function fromQuat2(out, q) {
-  let x = q[0], y = q[1], z = q[2], w = q[3];
-  let x2 = x + x;
-  let y2 = y + y;
-  let z2 = z + z;
-  let xx = x * x2;
-  let yx = y * x2;
-  let yy = y * y2;
-  let zx = z * x2;
-  let zy = z * y2;
-  let zz = z * z2;
-  let wx = w * x2;
-  let wy = w * y2;
-  let wz = w * z2;
-  out[0] = 1 - yy - zz;
-  out[3] = yx - wz;
-  out[6] = zx + wy;
-  out[1] = yx + wz;
-  out[4] = 1 - xx - zz;
-  out[7] = zy - wx;
-  out[2] = zx - wy;
-  out[5] = zy + wx;
-  out[8] = 1 - xx - yy;
-  return out;
-}
-function copy5(out, a) {
-  out[0] = a[0];
-  out[1] = a[1];
-  out[2] = a[2];
-  out[3] = a[3];
-  out[4] = a[4];
-  out[5] = a[5];
-  out[6] = a[6];
-  out[7] = a[7];
-  out[8] = a[8];
-  return out;
-}
-function set5(out, m00, m01, m02, m10, m11, m12, m20, m21, m22) {
-  out[0] = m00;
-  out[1] = m01;
-  out[2] = m02;
-  out[3] = m10;
-  out[4] = m11;
-  out[5] = m12;
-  out[6] = m20;
-  out[7] = m21;
-  out[8] = m22;
-  return out;
-}
-function identity3(out) {
-  out[0] = 1;
-  out[1] = 0;
-  out[2] = 0;
-  out[3] = 0;
-  out[4] = 1;
-  out[5] = 0;
-  out[6] = 0;
-  out[7] = 0;
-  out[8] = 1;
-  return out;
-}
-function invert3(out, a) {
-  let a00 = a[0], a01 = a[1], a02 = a[2];
-  let a10 = a[3], a11 = a[4], a12 = a[5];
-  let a20 = a[6], a21 = a[7], a22 = a[8];
-  let b01 = a22 * a11 - a12 * a21;
-  let b11 = -a22 * a10 + a12 * a20;
-  let b21 = a21 * a10 - a11 * a20;
-  let det = a00 * b01 + a01 * b11 + a02 * b21;
-  if (!det) {
-    return null;
-  }
-  det = 1 / det;
-  out[0] = b01 * det;
-  out[1] = (-a22 * a01 + a02 * a21) * det;
-  out[2] = (a12 * a01 - a02 * a11) * det;
-  out[3] = b11 * det;
-  out[4] = (a22 * a00 - a02 * a20) * det;
-  out[5] = (-a12 * a00 + a02 * a10) * det;
-  out[6] = b21 * det;
-  out[7] = (-a21 * a00 + a01 * a20) * det;
-  out[8] = (a11 * a00 - a01 * a10) * det;
-  return out;
-}
-function multiply4(out, a, b) {
-  let a00 = a[0], a01 = a[1], a02 = a[2];
-  let a10 = a[3], a11 = a[4], a12 = a[5];
-  let a20 = a[6], a21 = a[7], a22 = a[8];
-  let b00 = b[0], b01 = b[1], b02 = b[2];
-  let b10 = b[3], b11 = b[4], b12 = b[5];
-  let b20 = b[6], b21 = b[7], b22 = b[8];
-  out[0] = b00 * a00 + b01 * a10 + b02 * a20;
-  out[1] = b00 * a01 + b01 * a11 + b02 * a21;
-  out[2] = b00 * a02 + b01 * a12 + b02 * a22;
-  out[3] = b10 * a00 + b11 * a10 + b12 * a20;
-  out[4] = b10 * a01 + b11 * a11 + b12 * a21;
-  out[5] = b10 * a02 + b11 * a12 + b12 * a22;
-  out[6] = b20 * a00 + b21 * a10 + b22 * a20;
-  out[7] = b20 * a01 + b21 * a11 + b22 * a21;
-  out[8] = b20 * a02 + b21 * a12 + b22 * a22;
-  return out;
-}
-function translate2(out, a, v) {
-  let a00 = a[0], a01 = a[1], a02 = a[2], a10 = a[3], a11 = a[4], a12 = a[5], a20 = a[6], a21 = a[7], a22 = a[8], x = v[0], y = v[1];
-  out[0] = a00;
-  out[1] = a01;
-  out[2] = a02;
-  out[3] = a10;
-  out[4] = a11;
-  out[5] = a12;
-  out[6] = x * a00 + y * a10 + a20;
-  out[7] = x * a01 + y * a11 + a21;
-  out[8] = x * a02 + y * a12 + a22;
-  return out;
-}
-function rotate2(out, a, rad) {
-  let a00 = a[0], a01 = a[1], a02 = a[2], a10 = a[3], a11 = a[4], a12 = a[5], a20 = a[6], a21 = a[7], a22 = a[8], s = Math.sin(rad), c = Math.cos(rad);
-  out[0] = c * a00 + s * a10;
-  out[1] = c * a01 + s * a11;
-  out[2] = c * a02 + s * a12;
-  out[3] = c * a10 - s * a00;
-  out[4] = c * a11 - s * a01;
-  out[5] = c * a12 - s * a02;
-  out[6] = a20;
-  out[7] = a21;
-  out[8] = a22;
-  return out;
-}
-function scale4(out, a, v) {
-  let x = v[0], y = v[1];
-  out[0] = x * a[0];
-  out[1] = x * a[1];
-  out[2] = x * a[2];
-  out[3] = y * a[3];
-  out[4] = y * a[4];
-  out[5] = y * a[5];
-  out[6] = a[6];
-  out[7] = a[7];
-  out[8] = a[8];
-  return out;
-}
-function normalFromMat4(out, a) {
-  let a00 = a[0], a01 = a[1], a02 = a[2], a03 = a[3];
-  let a10 = a[4], a11 = a[5], a12 = a[6], a13 = a[7];
-  let a20 = a[8], a21 = a[9], a22 = a[10], a23 = a[11];
-  let a30 = a[12], a31 = a[13], a32 = a[14], a33 = a[15];
-  let b00 = a00 * a11 - a01 * a10;
-  let b01 = a00 * a12 - a02 * a10;
-  let b02 = a00 * a13 - a03 * a10;
-  let b03 = a01 * a12 - a02 * a11;
-  let b04 = a01 * a13 - a03 * a11;
-  let b05 = a02 * a13 - a03 * a12;
-  let b06 = a20 * a31 - a21 * a30;
-  let b07 = a20 * a32 - a22 * a30;
-  let b08 = a20 * a33 - a23 * a30;
-  let b09 = a21 * a32 - a22 * a31;
-  let b10 = a21 * a33 - a23 * a31;
-  let b11 = a22 * a33 - a23 * a32;
-  let det = b00 * b11 - b01 * b10 + b02 * b09 + b03 * b08 - b04 * b07 + b05 * b06;
-  if (!det) {
-    return null;
-  }
-  det = 1 / det;
-  out[0] = (a11 * b11 - a12 * b10 + a13 * b09) * det;
-  out[1] = (a12 * b08 - a10 * b11 - a13 * b07) * det;
-  out[2] = (a10 * b10 - a11 * b08 + a13 * b06) * det;
-  out[3] = (a02 * b10 - a01 * b11 - a03 * b09) * det;
-  out[4] = (a00 * b11 - a02 * b08 + a03 * b07) * det;
-  out[5] = (a01 * b08 - a00 * b10 - a03 * b06) * det;
-  out[6] = (a31 * b05 - a32 * b04 + a33 * b03) * det;
-  out[7] = (a32 * b02 - a30 * b05 - a33 * b01) * det;
-  out[8] = (a30 * b04 - a31 * b02 + a33 * b00) * det;
-  return out;
-}
-
-// node_modules/ogl/src/math/Mat3.js
-var Mat3 = class extends Array {
-  constructor(m00 = 1, m01 = 0, m02 = 0, m10 = 0, m11 = 1, m12 = 0, m20 = 0, m21 = 0, m22 = 1) {
-    super(m00, m01, m02, m10, m11, m12, m20, m21, m22);
-    return this;
-  }
-  set(m00, m01, m02, m10, m11, m12, m20, m21, m22) {
-    if (m00.length) return this.copy(m00);
-    set5(this, m00, m01, m02, m10, m11, m12, m20, m21, m22);
-    return this;
-  }
-  translate(v, m = this) {
-    translate2(this, m, v);
-    return this;
-  }
-  rotate(v, m = this) {
-    rotate2(this, m, v);
-    return this;
-  }
-  scale(v, m = this) {
-    scale4(this, m, v);
-    return this;
-  }
-  multiply(ma, mb) {
-    if (mb) {
-      multiply4(this, ma, mb);
-    } else {
-      multiply4(this, this, ma);
-    }
-    return this;
-  }
-  identity() {
-    identity3(this);
-    return this;
-  }
-  copy(m) {
-    copy5(this, m);
-    return this;
-  }
-  fromMatrix4(m) {
-    fromMat4(this, m);
-    return this;
-  }
-  fromQuaternion(q) {
-    fromQuat2(this, q);
-    return this;
-  }
-  fromBasis(vec3a, vec3b, vec3c) {
-    this.set(vec3a[0], vec3a[1], vec3a[2], vec3b[0], vec3b[1], vec3b[2], vec3c[0], vec3c[1], vec3c[2]);
-    return this;
-  }
-  inverse(m = this) {
-    invert3(this, m);
-    return this;
-  }
-  getNormalMatrix(m) {
-    normalFromMat4(this, m);
-    return this;
-  }
-};
-
-// node_modules/ogl/src/core/Mesh.js
-var ID4 = 0;
-var Mesh = class extends Transform {
-  constructor(gl, { geometry, program, mode = gl.TRIANGLES, frustumCulled = true, renderOrder = 0 } = {}) {
-    super();
-    if (!gl.canvas) console.error("gl not passed as first argument to Mesh");
-    this.gl = gl;
-    this.id = ID4++;
-    this.geometry = geometry;
-    this.program = program;
-    this.mode = mode;
-    this.frustumCulled = frustumCulled;
-    this.renderOrder = renderOrder;
-    this.modelViewMatrix = new Mat4();
-    this.normalMatrix = new Mat3();
-    this.beforeRenderCallbacks = [];
-    this.afterRenderCallbacks = [];
-  }
-  onBeforeRender(f) {
-    this.beforeRenderCallbacks.push(f);
-    return this;
-  }
-  onAfterRender(f) {
-    this.afterRenderCallbacks.push(f);
-    return this;
-  }
-  draw({ camera } = {}) {
-    if (camera) {
-      if (!this.program.uniforms.modelMatrix) {
-        Object.assign(this.program.uniforms, {
-          modelMatrix: { value: null },
-          viewMatrix: { value: null },
-          modelViewMatrix: { value: null },
-          normalMatrix: { value: null },
-          projectionMatrix: { value: null },
-          cameraPosition: { value: null }
-        });
-      }
-      this.program.uniforms.projectionMatrix.value = camera.projectionMatrix;
-      this.program.uniforms.cameraPosition.value = camera.worldPosition;
-      this.program.uniforms.viewMatrix.value = camera.viewMatrix;
-      this.modelViewMatrix.multiply(camera.viewMatrix, this.worldMatrix);
-      this.normalMatrix.getNormalMatrix(this.modelViewMatrix);
-      this.program.uniforms.modelMatrix.value = this.worldMatrix;
-      this.program.uniforms.modelViewMatrix.value = this.modelViewMatrix;
-      this.program.uniforms.normalMatrix.value = this.normalMatrix;
-    }
-    this.beforeRenderCallbacks.forEach((f) => f && f({ mesh: this, camera }));
-    let flipFaces = this.program.cullFace && this.worldMatrix.determinant() < 0;
-    this.program.use({ flipFaces });
-    this.geometry.draw({ mode: this.mode, program: this.program });
-    this.afterRenderCallbacks.forEach((f) => f && f({ mesh: this, camera }));
-  }
-};
-
-// node_modules/ogl/src/core/Texture.js
-var emptyPixel = new Uint8Array(4);
-function isPowerOf2(value) {
-  return (value & value - 1) === 0;
-}
-var ID5 = 1;
-var Texture = class {
-  constructor(gl, {
-    image,
-    target = gl.TEXTURE_2D,
-    type = gl.UNSIGNED_BYTE,
-    format = gl.RGBA,
-    internalFormat = format,
-    wrapS = gl.CLAMP_TO_EDGE,
-    wrapT = gl.CLAMP_TO_EDGE,
-    wrapR = gl.CLAMP_TO_EDGE,
-    generateMipmaps = target === (gl.TEXTURE_2D || gl.TEXTURE_CUBE_MAP),
-    minFilter = generateMipmaps ? gl.NEAREST_MIPMAP_LINEAR : gl.LINEAR,
-    magFilter = gl.LINEAR,
-    premultiplyAlpha = false,
-    unpackAlignment = 4,
-    flipY = target == (gl.TEXTURE_2D || gl.TEXTURE_3D) ? true : false,
-    anisotropy = 0,
-    level = 0,
-    width,
-    // used for RenderTargets or Data Textures
-    height = width,
-    length: length3 = 1
-  } = {}) {
-    this.gl = gl;
-    this.id = ID5++;
-    this.image = image;
-    this.target = target;
-    this.type = type;
-    this.format = format;
-    this.internalFormat = internalFormat;
-    this.minFilter = minFilter;
-    this.magFilter = magFilter;
-    this.wrapS = wrapS;
-    this.wrapT = wrapT;
-    this.wrapR = wrapR;
-    this.generateMipmaps = generateMipmaps;
-    this.premultiplyAlpha = premultiplyAlpha;
-    this.unpackAlignment = unpackAlignment;
-    this.flipY = flipY;
-    this.anisotropy = Math.min(anisotropy, this.gl.renderer.parameters.maxAnisotropy);
-    this.level = level;
-    this.width = width;
-    this.height = height;
-    this.length = length3;
-    this.texture = this.gl.createTexture();
-    this.store = {
-      image: null
-    };
-    this.glState = this.gl.renderer.state;
-    this.state = {};
-    this.state.minFilter = this.gl.NEAREST_MIPMAP_LINEAR;
-    this.state.magFilter = this.gl.LINEAR;
-    this.state.wrapS = this.gl.REPEAT;
-    this.state.wrapT = this.gl.REPEAT;
-    this.state.anisotropy = 0;
-  }
-  bind() {
-    if (this.glState.textureUnits[this.glState.activeTextureUnit] === this.id) return;
-    this.gl.bindTexture(this.target, this.texture);
-    this.glState.textureUnits[this.glState.activeTextureUnit] = this.id;
-  }
-  update(textureUnit = 0) {
-    const needsUpdate = !(this.image === this.store.image && !this.needsUpdate);
-    if (needsUpdate || this.glState.textureUnits[textureUnit] !== this.id) {
-      this.gl.renderer.activeTexture(textureUnit);
-      this.bind();
-    }
-    if (!needsUpdate) return;
-    this.needsUpdate = false;
-    if (this.flipY !== this.glState.flipY) {
-      this.gl.pixelStorei(this.gl.UNPACK_FLIP_Y_WEBGL, this.flipY);
-      this.glState.flipY = this.flipY;
-    }
-    if (this.premultiplyAlpha !== this.glState.premultiplyAlpha) {
-      this.gl.pixelStorei(this.gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, this.premultiplyAlpha);
-      this.glState.premultiplyAlpha = this.premultiplyAlpha;
-    }
-    if (this.unpackAlignment !== this.glState.unpackAlignment) {
-      this.gl.pixelStorei(this.gl.UNPACK_ALIGNMENT, this.unpackAlignment);
-      this.glState.unpackAlignment = this.unpackAlignment;
-    }
-    if (this.minFilter !== this.state.minFilter) {
-      this.gl.texParameteri(this.target, this.gl.TEXTURE_MIN_FILTER, this.minFilter);
-      this.state.minFilter = this.minFilter;
-    }
-    if (this.magFilter !== this.state.magFilter) {
-      this.gl.texParameteri(this.target, this.gl.TEXTURE_MAG_FILTER, this.magFilter);
-      this.state.magFilter = this.magFilter;
-    }
-    if (this.wrapS !== this.state.wrapS) {
-      this.gl.texParameteri(this.target, this.gl.TEXTURE_WRAP_S, this.wrapS);
-      this.state.wrapS = this.wrapS;
-    }
-    if (this.wrapT !== this.state.wrapT) {
-      this.gl.texParameteri(this.target, this.gl.TEXTURE_WRAP_T, this.wrapT);
-      this.state.wrapT = this.wrapT;
-    }
-    if (this.wrapR !== this.state.wrapR) {
-      this.gl.texParameteri(this.target, this.gl.TEXTURE_WRAP_R, this.wrapR);
-      this.state.wrapR = this.wrapR;
-    }
-    if (this.anisotropy && this.anisotropy !== this.state.anisotropy) {
-      this.gl.texParameterf(this.target, this.gl.renderer.getExtension("EXT_texture_filter_anisotropic").TEXTURE_MAX_ANISOTROPY_EXT, this.anisotropy);
-      this.state.anisotropy = this.anisotropy;
-    }
-    if (this.image) {
-      if (this.image.width) {
-        this.width = this.image.width;
-        this.height = this.image.height;
-      }
-      if (this.target === this.gl.TEXTURE_CUBE_MAP) {
-        for (let i = 0; i < 6; i++) {
-          this.gl.texImage2D(this.gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, this.level, this.internalFormat, this.format, this.type, this.image[i]);
-        }
-      } else if (ArrayBuffer.isView(this.image)) {
-        if (this.target === this.gl.TEXTURE_2D) {
-          this.gl.texImage2D(this.target, this.level, this.internalFormat, this.width, this.height, 0, this.format, this.type, this.image);
-        } else if (this.target === this.gl.TEXTURE_2D_ARRAY || this.target === this.gl.TEXTURE_3D) {
-          this.gl.texImage3D(this.target, this.level, this.internalFormat, this.width, this.height, this.length, 0, this.format, this.type, this.image);
-        }
-      } else if (this.image.isCompressedTexture) {
-        for (let level = 0; level < this.image.length; level++) {
-          this.gl.compressedTexImage2D(this.target, level, this.internalFormat, this.image[level].width, this.image[level].height, 0, this.image[level].data);
-        }
-      } else {
-        if (this.target === this.gl.TEXTURE_2D) {
-          this.gl.texImage2D(this.target, this.level, this.internalFormat, this.format, this.type, this.image);
-        } else {
-          this.gl.texImage3D(this.target, this.level, this.internalFormat, this.width, this.height, this.length, 0, this.format, this.type, this.image);
-        }
-      }
-      if (this.generateMipmaps) {
-        if (!this.gl.renderer.isWebgl2 && (!isPowerOf2(this.image.width) || !isPowerOf2(this.image.height))) {
-          this.generateMipmaps = false;
-          this.wrapS = this.wrapT = this.gl.CLAMP_TO_EDGE;
-          this.minFilter = this.gl.LINEAR;
-        } else {
-          this.gl.generateMipmap(this.target);
-        }
-      }
-      this.onUpdate && this.onUpdate();
-    } else {
-      if (this.target === this.gl.TEXTURE_CUBE_MAP) {
-        for (let i = 0; i < 6; i++) {
-          this.gl.texImage2D(this.gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, this.gl.RGBA, 1, 1, 0, this.gl.RGBA, this.gl.UNSIGNED_BYTE, emptyPixel);
-        }
-      } else if (this.width) {
-        if (this.target === this.gl.TEXTURE_2D) {
-          this.gl.texImage2D(this.target, this.level, this.internalFormat, this.width, this.height, 0, this.format, this.type, null);
-        } else {
-          this.gl.texImage3D(this.target, this.level, this.internalFormat, this.width, this.height, this.length, 0, this.format, this.type, null);
-        }
-      } else {
-        this.gl.texImage2D(this.target, 0, this.gl.RGBA, 1, 1, 0, this.gl.RGBA, this.gl.UNSIGNED_BYTE, emptyPixel);
-      }
-    }
-    this.store.image = this.image;
-  }
-};
-
-// node_modules/ogl/src/core/RenderTarget.js
-var RenderTarget = class {
-  constructor(gl, {
-    width = gl.canvas.width,
-    height = gl.canvas.height,
-    target = gl.FRAMEBUFFER,
-    color = 1,
-    // number of color attachments
-    depth = true,
-    stencil = false,
-    depthTexture = false,
-    wrapS = gl.CLAMP_TO_EDGE,
-    wrapT = gl.CLAMP_TO_EDGE,
-    wrapR = gl.CLAMP_TO_EDGE,
-    minFilter = gl.LINEAR,
-    magFilter = minFilter,
-    type = gl.UNSIGNED_BYTE,
-    format = gl.RGBA,
-    internalFormat = format,
-    unpackAlignment,
-    premultiplyAlpha
-  } = {}) {
-    this.gl = gl;
-    this.width = width;
-    this.height = height;
-    this.depth = depth;
-    this.stencil = stencil;
-    this.buffer = this.gl.createFramebuffer();
-    this.target = target;
-    this.gl.renderer.bindFramebuffer(this);
-    this.textures = [];
-    const drawBuffers = [];
-    for (let i = 0; i < color; i++) {
-      this.textures.push(
-        new Texture(gl, {
-          width,
-          height,
-          wrapS,
-          wrapT,
-          wrapR,
-          minFilter,
-          magFilter,
-          type,
-          format,
-          internalFormat,
-          unpackAlignment,
-          premultiplyAlpha,
-          flipY: false,
-          generateMipmaps: false
-        })
-      );
-      this.textures[i].update();
-      this.gl.framebufferTexture2D(
-        this.target,
-        this.gl.COLOR_ATTACHMENT0 + i,
-        this.gl.TEXTURE_2D,
-        this.textures[i].texture,
-        0
-        /* level */
-      );
-      drawBuffers.push(this.gl.COLOR_ATTACHMENT0 + i);
-    }
-    if (drawBuffers.length > 1) this.gl.renderer.drawBuffers(drawBuffers);
-    this.texture = this.textures[0];
-    if (depthTexture && (this.gl.renderer.isWebgl2 || this.gl.renderer.getExtension("WEBGL_depth_texture"))) {
-      this.depthTexture = new Texture(gl, {
-        width,
-        height,
-        minFilter: this.gl.NEAREST,
-        magFilter: this.gl.NEAREST,
-        format: this.stencil ? this.gl.DEPTH_STENCIL : this.gl.DEPTH_COMPONENT,
-        internalFormat: gl.renderer.isWebgl2 ? this.stencil ? this.gl.DEPTH24_STENCIL8 : this.gl.DEPTH_COMPONENT16 : this.gl.DEPTH_COMPONENT,
-        type: this.stencil ? this.gl.UNSIGNED_INT_24_8 : this.gl.UNSIGNED_INT
-      });
-      this.depthTexture.update();
-      this.gl.framebufferTexture2D(
-        this.target,
-        this.stencil ? this.gl.DEPTH_STENCIL_ATTACHMENT : this.gl.DEPTH_ATTACHMENT,
-        this.gl.TEXTURE_2D,
-        this.depthTexture.texture,
-        0
-        /* level */
-      );
-    } else {
-      if (depth && !stencil) {
-        this.depthBuffer = this.gl.createRenderbuffer();
-        this.gl.bindRenderbuffer(this.gl.RENDERBUFFER, this.depthBuffer);
-        this.gl.renderbufferStorage(this.gl.RENDERBUFFER, this.gl.DEPTH_COMPONENT16, width, height);
-        this.gl.framebufferRenderbuffer(this.target, this.gl.DEPTH_ATTACHMENT, this.gl.RENDERBUFFER, this.depthBuffer);
-      }
-      if (stencil && !depth) {
-        this.stencilBuffer = this.gl.createRenderbuffer();
-        this.gl.bindRenderbuffer(this.gl.RENDERBUFFER, this.stencilBuffer);
-        this.gl.renderbufferStorage(this.gl.RENDERBUFFER, this.gl.STENCIL_INDEX8, width, height);
-        this.gl.framebufferRenderbuffer(this.target, this.gl.STENCIL_ATTACHMENT, this.gl.RENDERBUFFER, this.stencilBuffer);
-      }
-      if (depth && stencil) {
-        this.depthStencilBuffer = this.gl.createRenderbuffer();
-        this.gl.bindRenderbuffer(this.gl.RENDERBUFFER, this.depthStencilBuffer);
-        this.gl.renderbufferStorage(this.gl.RENDERBUFFER, this.gl.DEPTH_STENCIL, width, height);
-        this.gl.framebufferRenderbuffer(this.target, this.gl.DEPTH_STENCIL_ATTACHMENT, this.gl.RENDERBUFFER, this.depthStencilBuffer);
-      }
-    }
-    this.gl.renderer.bindFramebuffer({ target: this.target });
-  }
-  setSize(width, height) {
-    if (this.width === width && this.height === height) return;
-    this.width = width;
-    this.height = height;
-    this.gl.renderer.bindFramebuffer(this);
-    for (let i = 0; i < this.textures.length; i++) {
-      this.textures[i].width = width;
-      this.textures[i].height = height;
-      this.textures[i].needsUpdate = true;
-      this.textures[i].update();
-      this.gl.framebufferTexture2D(
-        this.target,
-        this.gl.COLOR_ATTACHMENT0 + i,
-        this.gl.TEXTURE_2D,
-        this.textures[i].texture,
-        0
-        /* level */
-      );
-    }
-    if (this.depthTexture) {
-      this.depthTexture.width = width;
-      this.depthTexture.height = height;
-      this.depthTexture.needsUpdate = true;
-      this.depthTexture.update();
-      this.gl.framebufferTexture2D(
-        this.target,
-        this.gl.DEPTH_ATTACHMENT,
-        this.gl.TEXTURE_2D,
-        this.depthTexture.texture,
-        0
-        /* level */
-      );
-    } else {
-      if (this.depthBuffer) {
-        this.gl.bindRenderbuffer(this.gl.RENDERBUFFER, this.depthBuffer);
-        this.gl.renderbufferStorage(this.gl.RENDERBUFFER, this.gl.DEPTH_COMPONENT16, width, height);
-      }
-      if (this.stencilBuffer) {
-        this.gl.bindRenderbuffer(this.gl.RENDERBUFFER, this.stencilBuffer);
-        this.gl.renderbufferStorage(this.gl.RENDERBUFFER, this.gl.STENCIL_INDEX8, width, height);
-      }
-      if (this.depthStencilBuffer) {
-        this.gl.bindRenderbuffer(this.gl.RENDERBUFFER, this.depthStencilBuffer);
-        this.gl.renderbufferStorage(this.gl.RENDERBUFFER, this.gl.DEPTH_STENCIL, width, height);
-      }
-    }
-    this.gl.renderer.bindFramebuffer({ target: this.target });
-  }
-};
-
-// node_modules/ogl/src/extras/Triangle.js
-var Triangle = class extends Geometry {
-  constructor(gl, { attributes = {} } = {}) {
-    Object.assign(attributes, {
-      position: { size: 2, data: new Float32Array([-1, -1, 3, -1, -1, 3]) },
-      uv: { size: 2, data: new Float32Array([0, 0, 2, 0, 0, 2]) }
-    });
-    super(gl, attributes);
-  }
-};
-
-// src/DitherVeil.jsx
-var import_jsx_runtime2 = __toESM(require_jsx_runtime());
-var DEFAULT_SRC = "https://images.unsplash.com/photo-1737071371043-761e02b1ef95?q=80&w=1400&auto=format&fit=crop";
-var ORDERED = { bayer: 0, noise: 1, lines: 2 };
-var KERNELS = {
-  atkinson: [
-    [1, 0, 1 / 8],
-    [2, 0, 1 / 8],
-    [-1, 1, 1 / 8],
-    [0, 1, 1 / 8],
-    [1, 1, 1 / 8],
-    [0, 2, 1 / 8]
-  ],
-  floyd: [
-    [1, 0, 7 / 16],
-    [-1, 1, 3 / 16],
-    [0, 1, 5 / 16],
-    [1, 1, 1 / 16]
-  ]
-};
-var MASK_SCALE = 0.5;
-var MAX_BURSTS = 4;
-var BURST_SECONDS = 1.2;
-var HOLD = 1.6;
-var INTRO_MS = 1100;
-var hexToRgb = (hex) => {
-  let h = String(hex || "").replace("#", "");
-  if (h.length === 3) h = h.replace(/./g, (c) => c + c);
-  const n = parseInt(h.slice(0, 6), 16);
-  return Number.isNaN(n) ? [0, 0, 0] : [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255];
-};
-var fitScale = (w, h, iw, ih, contain) => {
-  const ratio = w / h / (iw / ih);
-  if (contain) return ratio > 1 ? [ratio, 1] : [1, 1 / ratio];
-  return ratio > 1 ? [1, 1 / ratio] : [ratio, 1];
-};
-var wanderAt = (t, w, h) => [
-  w * (0.5 + 0.33 * Math.sin(t * 0.53) + 0.08 * Math.sin(t * 1.31 + 0.6)),
-  h * (0.5 + 0.28 * Math.sin(t * 0.71 + 1.1) + 0.07 * Math.cos(t * 1.57))
-];
-var measureEdge = (context3, image) => {
-  const size = 32;
-  context3.canvas.width = size;
-  context3.canvas.height = size;
-  context3.drawImage(image, 0, 0, size, size);
-  const data = context3.getImageData(0, 0, size, size).data;
-  const sum = [0, 0, 0];
-  const squares = [0, 0, 0];
-  let count = 0;
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      if (x > 0 && y > 0 && x < size - 1 && y < size - 1) continue;
-      for (let c = 0; c < 3; c++) {
-        const v = data[(y * size + x) * 4 + c] / 255;
-        sum[c] += v;
-        squares[c] += v * v;
-      }
-      count++;
-    }
-  }
-  const matte = [sum[0] / count, sum[1] / count, sum[2] / count];
-  const spread = matte.reduce((total, mean, c) => total + Math.sqrt(Math.max(0, squares[c] / count - mean * mean)), 0) / 3;
-  return { matte, plain: spread < 0.06 };
-};
-var blueNoise = null;
-var getBlueNoise = () => {
-  if (blueNoise) return blueNoise;
-  const size = 64;
-  const n = size * size;
-  const wrap3 = size - 1;
-  const taps = [];
-  for (let dy = -6; dy <= 6; dy++) {
-    for (let dx = -6; dx <= 6; dx++) taps.push(dx, dy, Math.exp(-(dx * dx + dy * dy) / 4.5));
-  }
-  const energy = new Float32Array(n);
-  const on = new Uint8Array(n);
-  const splat = (i, sign) => {
-    const x = i % size;
-    const y = (i - x) / size;
-    for (let k = 0; k < taps.length; k += 3) {
-      energy[(y + taps[k + 1] & wrap3) * size + (x + taps[k] & wrap3)] += sign * taps[k + 2];
-    }
-  };
-  const find = (state, highest) => {
-    let best = 0;
-    let value = highest ? -Infinity : Infinity;
-    for (let i = 0; i < n; i++) {
-      if (on[i] !== state) continue;
-      if (highest ? energy[i] > value : energy[i] < value) {
-        value = energy[i];
-        best = i;
-      }
-    }
-    return best;
-  };
-  let seed = 7;
-  const random3 = () => {
-    seed = seed * 16807 % 2147483647;
-    return seed / 2147483647;
-  };
-  const initial = Math.round(n * 0.1);
-  for (let placed = 0; placed < initial; ) {
-    const i = Math.floor(random3() * n);
-    if (on[i]) continue;
-    on[i] = 1;
-    splat(i, 1);
-    placed++;
-  }
-  for (let guard = 0; guard < n; guard++) {
-    const cluster = find(1, true);
-    on[cluster] = 0;
-    splat(cluster, -1);
-    const gap = find(0, false);
-    on[gap] = 1;
-    splat(gap, 1);
-    if (gap === cluster) break;
-  }
-  const seedOn = on.slice();
-  const seedEnergy = energy.slice();
-  const rank = new Uint16Array(n);
-  for (let r = initial - 1; r >= 0; r--) {
-    const cluster = find(1, true);
-    on[cluster] = 0;
-    splat(cluster, -1);
-    rank[cluster] = r;
-  }
-  on.set(seedOn);
-  energy.set(seedEnergy);
-  for (let r = initial; r < n; r++) {
-    const gap = find(0, false);
-    on[gap] = 1;
-    splat(gap, 1);
-    rank[gap] = r;
-  }
-  const data = new Uint8Array(n * 4);
-  for (let i = 0; i < n; i++) {
-    const v = Math.floor(rank[i] / n * 256);
-    data[i * 4] = v;
-    data[i * 4 + 1] = v;
-    data[i * 4 + 2] = v;
-    data[i * 4 + 3] = 255;
-  }
-  blueNoise = data;
-  return data;
-};
-var diffuse = (pixels, cols, rows, kernel, levels, rgb, grade) => {
-  const channels = rgb ? 3 : 1;
-  const values = new Float32Array(cols * rows * channels);
-  for (let i = 0; i < cols * rows; i++) {
-    const r = pixels[i * 4] / 255;
-    const g = pixels[i * 4 + 1] / 255;
-    const b = pixels[i * 4 + 2] / 255;
-    if (rgb) {
-      values[i * 3] = grade(r);
-      values[i * 3 + 1] = grade(g);
-      values[i * 3 + 2] = grade(b);
-    } else {
-      values[i] = grade(0.2126 * r + 0.7152 * g + 0.0722 * b);
-    }
-  }
-  const steps = levels - 1;
-  const out = new Uint8Array(cols * rows * 4);
-  for (let y = 0; y < rows; y++) {
-    const dir = y & 1 ? -1 : 1;
-    for (let i = 0; i < cols; i++) {
-      const x = dir > 0 ? i : cols - 1 - i;
-      const p = y * cols + x;
-      for (let c = 0; c < channels; c++) {
-        const old = values[p * channels + c];
-        const q = Math.min(steps, Math.max(0, Math.round(old * steps))) / steps;
-        const err = old - q;
-        const byte = Math.round(q * 255);
-        if (rgb) out[p * 4 + c] = byte;
-        else out[p * 4] = out[p * 4 + 1] = out[p * 4 + 2] = byte;
-        for (let k = 0; k < kernel.length; k++) {
-          const nx = x + kernel[k][0] * dir;
-          const ny = y + kernel[k][1];
-          if (nx < 0 || nx >= cols || ny >= rows) continue;
-          values[(ny * cols + nx) * channels + c] += err * kernel[k][2];
-        }
-      }
-      out[p * 4 + 3] = 255;
-    }
-  }
-  return out;
-};
-var vertex = `#version 300 es
-in vec2 position;
-in vec2 uv;
-out vec2 vUv;
-void main() {
-  vUv = uv;
-  gl_Position = vec4(position, 0.0, 1.0);
-}
-`;
-var maskFragment = `#version 300 es
-precision highp float;
-
-uniform sampler2D tPrev;
-uniform vec2 uSize;
-uniform vec2 uFrom;
-uniform vec2 uTo;
-uniform float uRadius;
-uniform float uSoftness;
-uniform float uStrength;
-uniform float uFade;
-uniform float uHold;
-
-in vec2 vUv;
-out vec4 fragColor;
-
-float strokeDistance(vec2 p, vec2 a, vec2 b) {
-  vec2 ab = b - a;
-  float h = clamp(dot(p - a, ab) / max(dot(ab, ab), 0.0001), 0.0, 1.0);
-  return length(p - a - ab * h);
-}
-
-void main() {
-  vec2 p = vec2(vUv.x, 1.0 - vUv.y) * uSize;
-  float trail = max(texture(tPrev, vUv).r - uFade, 0.0);
-  float band = max(uRadius * uSoftness, 1.0) * uHold;
-  float d = strokeDistance(p, uFrom, uTo);
-  trail = max(trail, clamp((uRadius - d) / band, 0.0, 1.0) * uStrength);
-  fragColor = vec4(trail, 0.0, 0.0, 1.0);
-}
-`;
-var viewFragment = `#version 300 es
-precision highp float;
-precision highp int;
-
-uniform sampler2D tImage;
-uniform sampler2D tMask;
-uniform sampler2D tNoise;
-uniform sampler2D tDiffused;
-uniform vec2 uResolution;
-uniform vec2 uCover;
-uniform float uLod;
-uniform float uCell;
-uniform int uPattern;
-uniform int uPalette;
-uniform float uLevels;
-uniform vec3 uInk;
-uniform vec3 uPaper;
-uniform vec3 uRimColor;
-uniform float uRim;
-uniform float uContrast;
-uniform float uBrightness;
-uniform float uReverse;
-uniform float uIntro;
-uniform float uHold;
-uniform vec3 uMatte;
-uniform float uKey;
-uniform vec2 uSize;
-uniform vec4 uBursts[4];
-uniform float uBurstWidth;
-
-in vec2 vUv;
-out vec4 fragColor;
-
-float bayer(vec2 cell) {
-  ivec2 p = ivec2(mod(cell, 8.0));
-  int v = p.x ^ p.y;
-  int m = ((v & 1) << 5) | ((p.y & 1) << 4) | ((v & 2) << 2) | ((p.y & 2) << 1) | ((v & 4) >> 1) | ((p.y & 4) >> 2);
-  return (float(m) + 0.5) / 64.0;
-}
-
-float blueNoise(vec2 cell) {
-  return (texelFetch(tNoise, ivec2(mod(cell, 64.0)), 0).r * 255.0 + 0.5) / 256.0;
-}
-
-float engraving(vec2 cell) {
-  float period = 6.0;
-  float f = (mod(cell.x + cell.y, period) + 0.5) / period;
-  return clamp(abs(f * 2.0 - 1.0) + (bayer(cell) - 0.5) * (2.0 / period), 0.0, 1.0);
-}
-
-vec2 imageUv(vec2 uv) {
-  return (uv - 0.5) * uCover + 0.5;
-}
-
-float within(vec2 p) {
-  vec2 s = step(vec2(0.0), p) * step(p, vec2(1.0));
-  return s.x * s.y;
-}
-
-vec3 grade(vec3 c) {
-  return pow(clamp((c - 0.5) * uContrast + 0.5 + uBrightness, 0.0, 1.0), vec3(1.6));
-}
-
-float shockwave(vec2 p) {
-  float value = 0.0;
-  for (int i = 0; i < 4; i++) {
-    vec4 burst = uBursts[i];
-    if (burst.w <= 0.0) continue;
-    float offset = distance(p, burst.xy) - burst.z;
-    float edge = offset > 0.0 ? offset / (uBurstWidth * 0.35) : -offset / uBurstWidth;
-    value = max(value, clamp(1.0 - edge, 0.0, 1.0) * burst.w);
-  }
-  return value;
-}
-
-vec3 toned(vec3 c) {
-  return uPalette == 1 ? grade(c) : grade(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))));
-}
-
-vec3 quantize(vec3 v, float t) {
-  float steps = max(uLevels - 1.0, 1.0);
-  vec3 s = v * steps;
-  vec3 base = floor(s);
-  return min(base + step(vec3(t), s - base), vec3(steps)) / steps;
-}
-
-void main() {
-  vec2 px = vec2(gl_FragCoord.x, uResolution.y - gl_FragCoord.y);
-  vec2 cell = floor(px / uCell);
-  vec2 center = (cell + 0.5) * uCell;
-  vec2 cellUv = vec2(center.x / uResolution.x, 1.0 - center.y / uResolution.y);
-
-  vec2 sampleUv = imageUv(cellUv);
-  float framed = within(sampleUv);
-  vec3 level;
-  if (uPattern == 3) {
-    level = texelFetch(tDiffused, ivec2(cell), 0).rgb;
-  } else {
-    vec3 c = mix(uMatte, textureLod(tImage, sampleUv, uLod).rgb, framed);
-    float t = uPattern == 1 ? blueNoise(cell) : (uPattern == 2 ? engraving(cell) : bayer(cell));
-    level = quantize(toned(c), t);
-  }
-
-  vec3 color = mix(uInk, mix(uInk, uPaper, level), max(framed, uKey));
-  vec3 backdrop = mix(uInk, uPaper, toned(uMatte));
-  vec2 photoUv = imageUv(vUv);
-  vec3 raw = texture(tImage, photoUv).rgb;
-  float plain = uKey * (1.0 - smoothstep(0.05, 0.22, distance(raw, uMatte)));
-  vec3 photo = mix(mix(uInk, backdrop, uKey), mix(raw, backdrop, plain), within(photoUv));
-
-  vec2 point = vec2(cellUv.x, 1.0 - cellUv.y) * uSize;
-  float mask = max(clamp(texture(tMask, cellUv).r * uHold, 0.0, 1.0), shockwave(point));
-  float shown = mix(mask, 1.0 - mask, uReverse);
-  float order = bayer(cell.yx);
-  float low = order * (1.0 - uRim);
-  color = mix(color, uRimColor, step(low, shown) * step(0.001, uRim));
-  color = mix(color, photo, step(low + uRim, shown));
-
-  vec2 aspect = vec2(uResolution.x / uResolution.y, 1.0);
-  float spread = length((cellUv - 0.5) * aspect) / length(aspect * 0.5);
-  float appear = step(spread * 0.72 + bayer(cell + vec2(3.0, 5.0)) * 0.28, uIntro * 1.001);
-  fragColor = vec4(mix(uInk, color, appear), 1.0);
-}
-`;
-var DitherVeil = ({
-  src = DEFAULT_SRC,
-  fit = "contain",
-  pattern = "floyd",
-  pixelSize = 2,
-  levels = 2,
-  palette = "duotone",
-  inkColor = "#120f17",
-  paperColor = "#f4f1ea",
-  contrast = 1.15,
-  brightness = 0,
-  revealRadius = 200,
-  softness = 0.6,
-  linger = 1,
-  rimColor = "#a78bfa",
-  rim = 0,
-  reverse = false,
-  wander = false,
-  clickBurst = true,
-  className = "",
-  style
-}) => {
-  const containerRef = (0, import_react2.useRef)(null);
-  const settingsRef = (0, import_react2.useRef)(null);
-  const wakeRef = (0, import_react2.useRef)(() => {
-  });
-  (0, import_react2.useEffect)(() => {
-    settingsRef.current = {
-      fit,
-      pattern,
-      pixelSize,
-      levels,
-      palette,
-      inkColor,
-      paperColor,
-      contrast,
-      brightness,
-      revealRadius,
-      softness,
-      linger,
-      rimColor,
-      rim,
-      reverse,
-      wander,
-      clickBurst
-    };
-    wakeRef.current();
-  });
-  (0, import_react2.useEffect)(() => {
-    const container = containerRef.current;
-    if (!container) return void 0;
-    const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    const renderer = new Renderer({ dpr: Math.min(window.devicePixelRatio || 1, 2), alpha: false, antialias: false });
-    const gl = renderer.gl;
-    const canvas = gl.canvas;
-    canvas.style.display = "block";
-    canvas.style.width = "100%";
-    canvas.style.height = "100%";
-    container.appendChild(canvas);
-    const floatMask = renderer.isWebgl2 && !!renderer.getExtension("EXT_color_buffer_float");
-    const geometry = new Triangle(gl);
-    const dataTexture = () => new Texture(gl, {
-      image: new Uint8Array(4),
-      width: 1,
-      height: 1,
-      generateMipmaps: false,
-      flipY: false,
-      minFilter: gl.NEAREST,
-      magFilter: gl.NEAREST
-    });
-    const imageTexture = new Texture(gl, { minFilter: gl.LINEAR_MIPMAP_LINEAR, magFilter: gl.LINEAR });
-    const noiseTexture = dataTexture();
-    const diffusedTexture = dataTexture();
-    const createMask = (w, h) => new RenderTarget(gl, {
-      width: w,
-      height: h,
-      depth: false,
-      type: floatMask ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE,
-      internalFormat: floatMask ? gl.RGBA16F : gl.RGBA,
-      minFilter: gl.LINEAR,
-      magFilter: gl.LINEAR
-    });
-    const destroyMask = (target) => {
-      gl.deleteFramebuffer(target.buffer);
-      gl.deleteTexture(target.texture.texture);
-    };
-    let masks = [createMask(2, 2), createMask(2, 2)];
-    const maskUniforms = {
-      tPrev: { value: masks[0].texture },
-      uSize: { value: [1, 1] },
-      uFrom: { value: [0, 0] },
-      uTo: { value: [0, 0] },
-      uRadius: { value: 1 },
-      uSoftness: { value: 0.5 },
-      uStrength: { value: 0 },
-      uFade: { value: 1 },
-      uHold: { value: HOLD }
-    };
-    const viewUniforms = {
-      tImage: { value: imageTexture },
-      tMask: { value: masks[0].texture },
-      tNoise: { value: noiseTexture },
-      tDiffused: { value: diffusedTexture },
-      uResolution: { value: [1, 1] },
-      uCover: { value: [1, 1] },
-      uLod: { value: 0 },
-      uCell: { value: 3 },
-      uPattern: { value: 0 },
-      uPalette: { value: 0 },
-      uLevels: { value: 2 },
-      uInk: { value: [0, 0, 0] },
-      uPaper: { value: [1, 1, 1] },
-      uRimColor: { value: [1, 1, 1] },
-      uRim: { value: 0 },
-      uContrast: { value: 1 },
-      uBrightness: { value: 0 },
-      uReverse: { value: 0 },
-      uIntro: { value: 0 },
-      uHold: { value: HOLD },
-      uMatte: { value: [0, 0, 0] },
-      uKey: { value: 0 },
-      uSize: { value: [1, 1] },
-      uBursts: { value: Array.from({ length: MAX_BURSTS * 4 }, () => 0) },
-      uBurstWidth: { value: 60 }
-    };
-    const program = (fragment, uniforms) => new Program(gl, { vertex, fragment, uniforms, depthTest: false, depthWrite: false });
-    const maskMesh = new Mesh(gl, { geometry, program: program(maskFragment, maskUniforms) });
-    const viewMesh = new Mesh(gl, { geometry, program: program(viewFragment, viewUniforms) });
-    const sampler = document.createElement("canvas");
-    const samplerContext = sampler.getContext("2d", { willReadFrequently: true });
-    let image = null;
-    let introStart = 0;
-    let diffusedKey = "";
-    let diffusionBlocked = false;
-    let width = 1;
-    let height = 1;
-    let visible = true;
-    let raf = 0;
-    let last = performance.now();
-    let trailUntil = 0;
-    let presence = 0;
-    let drift = 0;
-    const pointer = { x: 0, y: 0, inside: false, fresh: true, placed: false };
-    const brush = { x: 0, y: 0, px: 0, py: 0 };
-    const bursts = [];
-    let resizePending = false;
-    const applyLayout = () => {
-      width = Math.max(1, container.clientWidth);
-      height = Math.max(1, container.clientHeight);
-      renderer.setSize(width, height);
-      viewUniforms.uResolution.value = [canvas.width, canvas.height];
-      maskUniforms.uSize.value = [width, height];
-      viewUniforms.uSize.value = [width, height];
-      const mw = Math.max(2, Math.round(width * MASK_SCALE));
-      const mh = Math.max(2, Math.round(height * MASK_SCALE));
-      if (mw !== masks[0].width || mh !== masks[0].height) {
-        const previous = masks;
-        masks = [createMask(mw, mh), createMask(mw, mh)];
-        maskUniforms.tPrev.value = previous[0].texture;
-        maskUniforms.uStrength.value = 0;
-        maskUniforms.uFade.value = 0;
-        renderer.render({ scene: maskMesh, target: masks[0] });
-        previous.forEach(destroyMask);
-      }
-      if (!pointer.placed) {
-        pointer.x = width / 2;
-        pointer.y = height / 2;
-      }
-    };
-    const layout = () => {
-      resizePending = true;
-      wake();
-    };
-    const updateDiffusion = (cell, s) => {
-      if (!image || !samplerContext) return;
-      const cols = Math.ceil(canvas.width / cell);
-      const rows = Math.ceil(canvas.height / cell);
-      const key = [
-        s.pattern,
-        s.levels,
-        s.palette,
-        s.contrast,
-        s.brightness,
-        s.fit,
-        cols,
-        rows,
-        canvas.width,
-        canvas.height
-      ].join("|");
-      if (key === diffusedKey) return;
-      diffusedKey = key;
-      const [cx, cy] = viewUniforms.uCover.value;
-      const iw = image.naturalWidth;
-      const ih = image.naturalHeight;
-      sampler.width = cols;
-      sampler.height = rows;
-      samplerContext.imageSmoothingEnabled = true;
-      samplerContext.imageSmoothingQuality = "high";
-      const [mr, mg, mb] = viewUniforms.uMatte.value;
-      samplerContext.fillStyle = `rgb(${mr * 255}, ${mg * 255}, ${mb * 255})`;
-      samplerContext.fillRect(0, 0, cols, rows);
-      const sx = (0.5 - 0.5 * cx) * iw;
-      const sy = (0.5 - 0.5 * cy) * ih;
-      const sw = cols * cell / canvas.width * cx * iw;
-      const sh = rows * cell / canvas.height * cy * ih;
-      const x0 = Math.max(sx, 0);
-      const y0 = Math.max(sy, 0);
-      const x1 = Math.min(sx + sw, iw);
-      const y1 = Math.min(sy + sh, ih);
-      if (x1 > x0 && y1 > y0) {
-        samplerContext.drawImage(
-          image,
-          x0,
-          y0,
-          x1 - x0,
-          y1 - y0,
-          (x0 - sx) / sw * cols,
-          (y0 - sy) / sh * rows,
-          (x1 - x0) / sw * cols,
-          (y1 - y0) / sh * rows
-        );
-      }
-      const grade = (v) => Math.pow(Math.min(1, Math.max(0, (v - 0.5) * s.contrast + 0.5 + s.brightness)), 1.6);
-      const pixels = samplerContext.getImageData(0, 0, cols, rows).data;
-      diffusedTexture.image = diffuse(pixels, cols, rows, KERNELS[s.pattern], s.levels, s.palette === "rgb", grade);
-      diffusedTexture.width = cols;
-      diffusedTexture.height = rows;
-      diffusedTexture.needsUpdate = true;
-    };
-    const frame = (now) => {
-      raf = 0;
-      if (resizePending) {
-        resizePending = false;
-        applyLayout();
-      }
-      const s = settingsRef.current;
-      if (!s) return;
-      const dt = Math.min(0.05, Math.max(0, (now - last) / 1e3));
-      last = now;
-      const wanderOn = s.wander && !reducedMotion;
-      let targetX = pointer.x;
-      let targetY = pointer.y;
-      if (!pointer.inside && wanderOn) {
-        drift = Math.min(1, drift + dt / 1.2);
-        const [wx, wy] = wanderAt(now / 1e3, width, height);
-        const k = drift * drift * (3 - 2 * drift);
-        targetX += (wx - targetX) * k;
-        targetY += (wy - targetY) * k;
-      } else {
-        drift = 0;
-      }
-      presence += ((pointer.inside || wanderOn ? 1 : 0) - presence) * (1 - Math.exp(-dt / 0.16));
-      if (pointer.fresh) {
-        brush.x = brush.px = targetX;
-        brush.y = brush.py = targetY;
-        pointer.fresh = false;
-      } else {
-        const follow = 1 - Math.exp(-dt / 0.035);
-        brush.x += (targetX - brush.x) * follow;
-        brush.y += (targetY - brush.y) * follow;
-      }
-      const burstData = viewUniforms.uBursts.value;
-      burstData.fill(0);
-      for (let i = bursts.length - 1; i >= 0; i--) {
-        if ((now - bursts[i].start) / 1e3 >= BURST_SECONDS) bursts.splice(i, 1);
-      }
-      bursts.forEach((b, i) => {
-        const k = Math.max(0, (now - b.start) / 1e3 / BURST_SECONDS);
-        const reach = Math.hypot(Math.max(b.x, width - b.x), Math.max(b.y, height - b.y)) + viewUniforms.uBurstWidth.value;
-        burstData[i * 4] = b.x;
-        burstData[i * 4 + 1] = b.y;
-        burstData[i * 4 + 2] = reach * Math.sin(k * Math.PI / 2);
-        burstData[i * 4 + 3] = 1 - k * k * k;
-      });
-      if (presence > 2e-3) trailUntil = now + s.linger * 1e3 + 150;
-      const minFade = floatMask ? 0 : 1.5 / 255;
-      const fade = s.linger > 0 ? dt / s.linger : 1;
-      maskUniforms.tPrev.value = masks[0].texture;
-      maskUniforms.uFrom.value = [brush.px, brush.py];
-      maskUniforms.uTo.value = [brush.x, brush.y];
-      maskUniforms.uRadius.value = s.revealRadius * (0.45 + 0.55 * presence);
-      maskUniforms.uSoftness.value = s.softness;
-      maskUniforms.uStrength.value = presence;
-      maskUniforms.uFade.value = Math.max(fade, minFade);
-      viewUniforms.uBurstWidth.value = Math.max(60, s.revealRadius * 0.9);
-      renderer.render({ scene: maskMesh, target: masks[1] });
-      masks.reverse();
-      brush.px = brush.x;
-      brush.py = brush.y;
-      const cell = Math.max(1, Math.round(s.pixelSize * renderer.dpr));
-      if (image) {
-        viewUniforms.uCover.value = fitScale(
-          canvas.width,
-          canvas.height,
-          image.naturalWidth,
-          image.naturalHeight,
-          s.fit === "contain"
-        );
-      }
-      let patternIndex = ORDERED[s.pattern] ?? 0;
-      if (KERNELS[s.pattern]) {
-        patternIndex = 0;
-        if (image && !diffusionBlocked) {
-          try {
-            updateDiffusion(cell, s);
-            patternIndex = 3;
-          } catch {
-            diffusionBlocked = true;
-          }
-        }
-      }
-      if (patternIndex === 1 && noiseTexture.width !== 64) {
-        noiseTexture.image = getBlueNoise();
-        noiseTexture.width = 64;
-        noiseTexture.height = 64;
-        noiseTexture.needsUpdate = true;
-      }
-      const texelsPerPixel = image ? viewUniforms.uCover.value[0] * image.naturalWidth / canvas.width : 1;
-      viewUniforms.tMask.value = masks[0].texture;
-      viewUniforms.uCell.value = cell;
-      viewUniforms.uLod.value = Math.log2(Math.max(cell * texelsPerPixel, 1));
-      viewUniforms.uPattern.value = patternIndex;
-      viewUniforms.uPalette.value = s.palette === "rgb" ? 1 : 0;
-      viewUniforms.uLevels.value = Math.max(2, Math.round(s.levels));
-      viewUniforms.uInk.value = hexToRgb(s.inkColor);
-      viewUniforms.uPaper.value = hexToRgb(s.paperColor);
-      viewUniforms.uRimColor.value = hexToRgb(s.rimColor);
-      viewUniforms.uRim.value = Math.min(Math.max(s.rim, 0), 0.95);
-      viewUniforms.uContrast.value = s.contrast;
-      viewUniforms.uBrightness.value = s.brightness;
-      viewUniforms.uReverse.value = s.reverse ? 1 : 0;
-      const intro = image ? Math.min(1, (now - introStart) / INTRO_MS) : 0;
-      viewUniforms.uIntro.value = 1 - Math.pow(1 - intro, 2);
-      renderer.render({ scene: viewMesh });
-      const busy = pointer.inside || wanderOn || presence > 2e-3 || bursts.length > 0 || now < trailUntil || image && intro < 1;
-      if (busy && visible) raf = requestAnimationFrame(frame);
-    };
-    const wake = () => {
-      if (raf || !visible) return;
-      last = performance.now();
-      raf = requestAnimationFrame(frame);
-    };
-    wakeRef.current = wake;
-    const img = new Image();
-    img.crossOrigin = "anonymous";
-    img.decoding = "async";
-    img.onload = () => {
-      image = img;
-      imageTexture.image = img;
-      try {
-        if (samplerContext) {
-          const edge = measureEdge(samplerContext, img);
-          viewUniforms.uMatte.value = edge.matte;
-          viewUniforms.uKey.value = edge.plain ? 1 : 0;
-        }
-      } catch {
-      }
-      introStart = performance.now();
-      wake();
-    };
-    img.src = src;
-    const locate = (e) => {
-      const rect = container.getBoundingClientRect();
-      pointer.x = e.clientX - rect.left;
-      pointer.y = e.clientY - rect.top;
-      pointer.placed = true;
-    };
-    const onMove = (e) => {
-      locate(e);
-      if (!pointer.inside) {
-        pointer.inside = true;
-        pointer.fresh = true;
-      }
-      wake();
-    };
-    const onLeave = () => {
-      pointer.inside = false;
-      wake();
-    };
-    const onDown = (e) => {
-      onMove(e);
-      if (!settingsRef.current?.clickBurst || e.pointerType === "mouse" && e.button !== 0) return;
-      bursts.push({ x: pointer.x, y: pointer.y, start: performance.now() });
-      if (bursts.length > MAX_BURSTS) bursts.shift();
-    };
-    container.addEventListener("pointermove", onMove, { passive: true });
-    container.addEventListener("pointerenter", onMove, { passive: true });
-    container.addEventListener("pointerdown", onDown, { passive: true });
-    container.addEventListener("pointerleave", onLeave, { passive: true });
-    container.addEventListener("pointercancel", onLeave, { passive: true });
-    const resizeObserver = new ResizeObserver(() => {
-      layout();
-      wake();
-    });
-    resizeObserver.observe(container);
-    const intersectionObserver = new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting;
-      wake();
-    });
-    intersectionObserver.observe(container);
-    layout();
-    wake();
-    return () => {
-      cancelAnimationFrame(raf);
-      wakeRef.current = () => {
-      };
-      resizeObserver.disconnect();
-      intersectionObserver.disconnect();
-      img.onload = null;
-      container.removeEventListener("pointermove", onMove);
-      container.removeEventListener("pointerenter", onMove);
-      container.removeEventListener("pointerdown", onDown);
-      container.removeEventListener("pointerleave", onLeave);
-      container.removeEventListener("pointercancel", onLeave);
-      gl.getExtension("WEBGL_lose_context")?.loseContext();
-      if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
-    };
-  }, [src]);
-  return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { ref: containerRef, className: `dither-veil ${className}`.trim(), style });
-};
-var DitherVeil_default = DitherVeil;
-
 // src/main.jsx
-var import_jsx_runtime3 = __toESM(require_jsx_runtime());
+var import_jsx_runtime2 = __toESM(require_jsx_runtime());
 var mistProps = {
   effect: "mist",
   duration: 1.8,
@@ -34716,7 +30885,7 @@ function wrapFade(selector3, extra) {
     root = (0, import_client.createRoot)(el);
     (0, import_react_dom.flushSync)(() => {
       root.render(
-        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(FadeContent_default, { className: "fc-inner", ...mistProps, ...extra })
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(FadeContent_default, { className: "fc-inner", ...mistProps, ...extra })
       );
     });
     const w = el.querySelector(".fc-inner");
@@ -34741,59 +30910,12 @@ var sections = [
   "footer.wrap"
 ];
 sections.forEach((sel) => wrapFade(sel));
-var VeilBoundary = class extends import_react3.Component {
-  constructor(props) {
-    super(props);
-    this.state = { failed: false };
-  }
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-  componentDidCatch(err) {
-    console.error("DitherVeil failed, using static image", err);
-  }
-  render() {
-    if (this.state.failed) {
-      return /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("img", { className: "student-fallback", src: "student-collage.webp", alt: "" });
-    }
-    return this.props.children;
-  }
-};
-var veilEl = document.getElementById("student-veil");
-if (veilEl) {
-  (0, import_client.createRoot)(veilEl).render(
-    /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(VeilBoundary, { children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
-      DitherVeil_default,
-      {
-        src: "student-collage.webp",
-        fit: "contain",
-        pattern: "floyd",
-        palette: "duotone",
-        pixelSize: 2,
-        levels: 2,
-        inkColor: "#201e1a",
-        paperColor: "#ffffff",
-        contrast: 0.95,
-        brightness: -0.04,
-        revealRadius: 200,
-        softness: 0.6,
-        linger: 1,
-        rimColor: "#bd3022",
-        rim: 0.35,
-        reverse: false,
-        wander: true,
-        clickBurst: true,
-        className: "student-veil"
-      }
-    ) })
-  );
-}
 /*! Bundled license information:
 
-react/cjs/react.development.js:
+scheduler/cjs/scheduler.development.js:
   (**
    * @license React
-   * react.development.js
+   * scheduler.development.js
    *
    * Copyright (c) Meta Platforms, Inc. and affiliates.
    *
@@ -34801,10 +30923,10 @@ react/cjs/react.development.js:
    * LICENSE file in the root directory of this source tree.
    *)
 
-scheduler/cjs/scheduler.development.js:
+react/cjs/react.development.js:
   (**
    * @license React
-   * scheduler.development.js
+   * react.development.js
    *
    * Copyright (c) Meta Platforms, Inc. and affiliates.
    *
