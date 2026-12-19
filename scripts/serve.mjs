@@ -5,6 +5,7 @@ import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runResearch, providerSummary } from './research.mjs';
+import { runScamScan, scamStatus } from './scam.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const port = Number(process.env.PORT) || 5174;
@@ -51,6 +52,52 @@ const server = createServer(async (req, res) => {
     if (req.method === 'GET' && urlPath === '/api/research/providers') {
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify(providerSummary()));
+      return;
+    }
+
+    // --- API: Scam Finder live AI desk (status: names only, never keys) ---
+    if (req.method === 'GET' && urlPath === '/api/scam/status') {
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify(scamStatus()));
+      return;
+    }
+
+    // --- API: Scam Finder scan (streams AI pipeline events as NDJSON) ---
+    if (req.method === 'POST' && urlPath === '/api/scam/scan') {
+      let input;
+      try {
+        input = JSON.parse(await readBody(req, 128 * 1024));
+      } catch {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' }).end(JSON.stringify({ error: 'Invalid JSON body' }));
+        return;
+      }
+      res.writeHead(200, {
+        'Content-Type': 'application/x-ndjson; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'X-Accel-Buffering': 'no',
+      });
+      res.flushHeaders();
+      let ended = false;
+      let cancelled = false;
+      res.on('close', () => { if (!ended) cancelled = true; });
+      let chain = Promise.resolve();
+      const emit = (event) => {
+        if (ended) return;
+        chain = chain.then(() => new Promise((resolve) => {
+          if (ended) { resolve(); return; }
+          res.write(JSON.stringify(event) + '\n', () => resolve());
+        }));
+      };
+      try {
+        await runScamScan(input, emit, { cancelled: () => cancelled });
+        await chain;
+      } catch (err) {
+        emit({ t: 'error', code: 'server', message: 'Scan failed: ' + String(err && err.message || err) });
+        await chain;
+        console.error('scam scan error:', err && err.message);
+      }
+      ended = true;
+      try { res.end(); } catch { /* closed */ }
       return;
     }
 

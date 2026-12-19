@@ -29,7 +29,8 @@ function loadEnv() {
   } catch { /* no .env file: use process env only */ }
   return env;
 }
-const ENV = loadEnv();
+export const ENV = loadEnv();
+export { callWithFallback, parseJsonLoose, normText };
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
 const MAX_CENTRES = 10;
