@@ -412,3 +412,16 @@ body.choose-mode{background:#efe4cf url('chooser-bg.webp?v=2') center center / c
   .choose-screen{padding:48px 0 18px}
   .choose-back{width:64px;top:10px;left:10px}
 }
+
+/* v5.2 — bigger back button, chooser cards 1.2x, soft shadows */
+body.choose-mode .studio-main{max-width:1440px;padding:24px 24px}
+body.choose-mode .choose-screen{min-height:calc(100svh - 48px)}
+.choose-tile{max-width:624px;filter:drop-shadow(0 12px 20px rgba(32,30,26,.24))}
+.choose-tile:hover{filter:drop-shadow(0 18px 28px rgba(32,30,26,.28))}
+.choose-back{width:clamp(92px,9vw,136px);filter:drop-shadow(0 5px 8px rgba(32,30,26,.28))}
+@media(max-width:640px){
+  body.choose-mode .studio-main{padding:56px 14px 18px}
+  body.choose-mode .choose-screen{min-height:0;padding:0}
+  .choose-tile{max-width:min(92vw,440px)}
+  .choose-back{width:78px}
+}
