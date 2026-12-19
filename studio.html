@@ -13,6 +13,8 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="studio.css">
+  <link rel="stylesheet" href="studio-form.css">
+  <link rel="stylesheet" href="scam-finder.css">
 </head>
 <body>
   <div id="page-loader" class="page-loader is-on" aria-hidden="true"><span class="loader-ring"></span></div>
@@ -37,56 +39,167 @@
 
     <section class="studio-view" id="view-dashboard" data-view-panel="dashboard" aria-label="Coaching Finder" hidden>
 
-      <!-- PAGE 1: place + budget + what for -->
-      <div class="first-grid" id="first-grid">
-        <article class="paper-card">
-          <p class="card-eyebrow">1 · Where are you?</p>
-          <label class="sr-only" for="place-input">Search your city or area</label>
-          <div class="search-row">
-            <input id="place-input" type="search" placeholder="Area or city — e.g. Andheri, Mumbai" autocomplete="off" spellcheck="false">
-            <button class="btn-primary btn-small" type="button" id="place-search-btn">Search</button>
-          </div>
-          <div id="place-suggestions" class="suggestions" role="listbox" aria-label="Place suggestions" hidden></div>
-          <div class="chip-row">
-            <button class="chip chip-ghost" type="button" id="locate-btn">Use my location</button>
-            <button class="chip" type="button" data-demo-place="mumbai">Mumbai</button>
-            <button class="chip" type="button" data-demo-place="delhi">Delhi</button>
-            <button class="chip" type="button" data-demo-place="bengaluru">Bengaluru</button>
-          </div>
-          <p id="locate-msg" class="field-help" aria-live="polite"></p>
-          <p id="dash-status" class="dash-status" role="status" aria-live="polite">Loading centres for Mumbai…</p>
-        </article>
+      <!-- PAGE 1: physical paper admission enquiry form (UI skin only; logic lives in the existing script below) -->
+      <div class="first-grid pf-stage" id="first-grid">
+        <div class="pf-wrap">
+          <div class="pf-sheet" id="pf-form" role="form" aria-label="Coaching enquiry form">
 
-        <article class="paper-card">
-          <p class="card-eyebrow">2 · Your budget</p>
-          <div class="period-toggle" role="group" aria-label="Budget period">
-            <button type="button" class="period-btn is-active" id="period-monthly" aria-pressed="true">Monthly</button>
-            <button type="button" class="period-btn" id="period-yearly" aria-pressed="false">Yearly</button>
-          </div>
-          <div class="budget-row">
-            <span class="rupee">₹</span>
-            <input id="budget-input" type="number" min="0" step="100" value="3300" inputmode="numeric" aria-label="Coaching budget in rupees">
-            <span class="period-suffix" id="period-suffix">/ month</span>
-          </div>
-          <input id="budget-slider" type="range" min="0" max="20000" step="100" value="3300" aria-label="Monthly coaching budget slider">
-          <p class="budget-eq" id="budget-equivalent">= ₹39,600 a year</p>
-          <button class="btn-primary goto-results-btn" type="button" id="goto-results-btn">Find centres →</button>
-        </article>
-      </div>
+            <svg class="pf-defs" width="0" height="0" aria-hidden="true" focusable="false">
+              <filter id="pf-rough" x="-8%" y="-12%" width="116%" height="124%">
+                <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="7" result="n"/>
+                <feDisplacementMap in="SourceGraphic" in2="n" scale="2.2" xChannelSelector="R" yChannelSelector="G" result="d"/>
+                <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1.15 -0.28" result="a"/>
+                <feComposite in="d" in2="a" operator="in"/>
+              </filter>
+            </svg>
 
-      <article class="paper-card why-card">
-        <p class="card-eyebrow">3 · What's the coaching for?</p>
-        <label class="sr-only" for="why-input">What the coaching is for</label>
-        <input id="why-input" class="studio-input why-input" type="text" placeholder="e.g. Class 10 — Maths for Boards" maxlength="180" autocomplete="off">
-        <div class="chip-row why-chips" aria-label="Quick options">
-          <button class="chip" type="button" data-why="Class 10 — Boards (Maths and Science)">Class 10 · Boards</button>
-          <button class="chip" type="button" data-why="Class 12 — JEE preparation">Class 12 · JEE</button>
-          <button class="chip" type="button" data-why="Class 12 — NEET preparation">Class 12 · NEET</button>
-          <button class="chip" type="button" data-why="Improve marks in Maths">Improve Maths marks</button>
-          <button class="chip" type="button" data-why="Foundation / Olympiad building">Foundation</button>
+            <header class="pf-head">
+              <span class="pf-head-left">FeeFit</span>
+              <h1 class="pf-title">Coaching Enquiry Form</h1>
+              <div class="pf-head-right">
+                <span class="pf-formno">Form No. 001</span>
+                <span class="pf-date-stamp" id="pf-date">Date</span>
+              </div>
+            </header>
+            <div class="pf-red-rule" aria-hidden="true"></div>
+
+            <div class="pf-body">
+
+              <!-- 1 · CLASS -->
+              <section class="pf-field pf-field-class" id="pf-field-class" aria-labelledby="pf-lbl-class">
+                <div class="pf-main">
+                  <p class="pf-label" id="pf-lbl-class">Student is in Class</p>
+                  <div class="pf-ticks pf-ticks-class" role="group" aria-labelledby="pf-lbl-class">
+                      <label class="pf-tick pf-cls"><input type="checkbox" data-pf-class="6"><span class="pf-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="100" d="M4 13.5 L9.5 19 L20.5 4.5"/></svg></span><span class="pf-tick-text">6</span></label>
+                      <label class="pf-tick pf-cls"><input type="checkbox" data-pf-class="7"><span class="pf-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="100" d="M4 13.5 L9.5 19 L20.5 4.5"/></svg></span><span class="pf-tick-text">7</span></label>
+                      <label class="pf-tick pf-cls"><input type="checkbox" data-pf-class="8"><span class="pf-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="100" d="M4 13.5 L9.5 19 L20.5 4.5"/></svg></span><span class="pf-tick-text">8</span></label>
+                      <label class="pf-tick pf-cls"><input type="checkbox" data-pf-class="9"><span class="pf-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="100" d="M4 13.5 L9.5 19 L20.5 4.5"/></svg></span><span class="pf-tick-text">9</span></label>
+                      <label class="pf-tick pf-cls"><input type="checkbox" data-pf-class="10"><span class="pf-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="100" d="M4 13.5 L9.5 19 L20.5 4.5"/></svg></span><span class="pf-tick-text">10</span></label>
+                      <label class="pf-tick pf-cls"><input type="checkbox" data-pf-class="11"><span class="pf-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="100" d="M4 13.5 L9.5 19 L20.5 4.5"/></svg></span><span class="pf-tick-text">11</span></label>
+                      <label class="pf-tick pf-cls"><input type="checkbox" data-pf-class="12"><span class="pf-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="100" d="M4 13.5 L9.5 19 L20.5 4.5"/></svg></span><span class="pf-tick-text">12</span></label>
+                      <label class="pf-tick"><input type="checkbox" data-pf-exam="JEE"><span class="pf-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="100" d="M4 13.5 L9.5 19 L20.5 4.5"/></svg></span><span class="pf-tick-text">JEE</span></label>
+                      <label class="pf-tick"><input type="checkbox" data-pf-exam="NEET"><span class="pf-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="100" d="M4 13.5 L9.5 19 L20.5 4.5"/></svg></span><span class="pf-tick-text">NEET</span></label>
+                      <label class="pf-tick"><input type="checkbox" data-pf-exam="Boards"><span class="pf-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="100" d="M4 13.5 L9.5 19 L20.5 4.5"/></svg></span><span class="pf-tick-text">Boards</span></label>
+                  </div>
+                </div>
+                <div class="pf-margin"><span class="pf-done" aria-hidden="true"></span></div>
+              </section>
+
+              <!-- 2 · CITY / AREA -->
+              <section class="pf-field pf-field-city" id="pf-field-city" aria-labelledby="pf-lbl-city">
+                <div class="pf-main">
+                  <p class="pf-label" id="pf-lbl-city">City / Area</p>
+                  <div class="pf-blank pf-place-blank">
+                    <label class="sr-only" for="place-input">City or area</label>
+                    <input id="place-input" class="pf-answer pf-place-input" type="text" placeholder="write your city or area" autocomplete="off" spellcheck="false" aria-describedby="cache-note">
+                    <button class="pf-search-link" type="button" id="place-search-btn" aria-label="Search this place">Search</button>
+                    <span class="pf-pen-underline" aria-hidden="true"></span>
+                  </div>
+                  <svg class="pf-miss-circle" viewBox="0 0 600 84" preserveAspectRatio="none" aria-hidden="true"><path pathLength="100" d="M304 7 C 470 2, 590 10, 594 40 C 597 72, 410 80, 262 76 C 96 71, 6 64, 7 40 C 8 14, 132 5, 318 7"/></svg>
+                  <div id="place-suggestions" class="suggestions pf-suggestions" role="listbox" aria-label="Place suggestions" hidden></div>
+                  <div class="pf-options" role="group" aria-label="Quick places">
+                    <button class="pf-opt" type="button" id="locate-btn">Use my location<svg class="pf-ring" viewBox="0 0 140 46" preserveAspectRatio="none" aria-hidden="true"><path pathLength="100" d="M9 24 C 6 8, 66 3, 114 7 C 137 10, 137 35, 111 41 C 80 47, 24 45, 10 34 C 5 29, 5 26, 8 22"/></svg></button>
+                    <button class="pf-opt" type="button" data-demo-place="mumbai">Mumbai<svg class="pf-ring" viewBox="0 0 140 46" preserveAspectRatio="none" aria-hidden="true"><path pathLength="100" d="M9 24 C 6 8, 66 3, 114 7 C 137 10, 137 35, 111 41 C 80 47, 24 45, 10 34 C 5 29, 5 26, 8 22"/></svg></button>
+                    <button class="pf-opt" type="button" data-demo-place="delhi">Delhi<svg class="pf-ring" viewBox="0 0 140 46" preserveAspectRatio="none" aria-hidden="true"><path pathLength="100" d="M9 24 C 6 8, 66 3, 114 7 C 137 10, 137 35, 111 41 C 80 47, 24 45, 10 34 C 5 29, 5 26, 8 22"/></svg></button>
+                    <button class="pf-opt" type="button" data-demo-place="bengaluru">Bengaluru<svg class="pf-ring" viewBox="0 0 140 46" preserveAspectRatio="none" aria-hidden="true"><path pathLength="100" d="M9 24 C 6 8, 66 3, 114 7 C 137 10, 137 35, 111 41 C 80 47, 24 45, 10 34 C 5 29, 5 26, 8 22"/></svg></button>
+                  </div>
+                  <p class="pf-cache-line"><span id="cache-note" class="pf-cache-note"></span><button class="pf-refresh" type="button" id="pf-refresh" hidden>Refresh</button></p>
+                  <p id="locate-msg" class="pf-locate-msg" aria-live="polite"></p>
+                  <p id="dash-status" class="sr-only" role="status" aria-live="polite">Loading centres for Mumbai&hellip;</p>
+                </div>
+                <div class="pf-margin">
+                  <p class="pf-fill-this" aria-hidden="true">fill this</p>
+                  <span class="pf-done" aria-hidden="true"></span>
+                </div>
+              </section>
+
+              <!-- 3 · BUDGET -->
+              <section class="pf-field pf-field-budget" id="pf-field-budget" aria-labelledby="pf-lbl-budget">
+                <div class="pf-main">
+                  <p class="pf-label" id="pf-lbl-budget">Budget</p>
+                  <div class="pf-blank pf-amount-blank">
+                    <span class="pf-rupee" aria-hidden="true">&#8377;</span>
+                    <label class="sr-only" for="budget-input">Coaching budget in rupees</label>
+                    <input id="budget-input" class="pf-answer pf-amount-input" type="text" inputmode="numeric" autocomplete="off" value="3,300" aria-describedby="budget-equivalent">
+                    <span class="pf-suffix" id="period-suffix">/ month</span>
+                    <span class="pf-pen-underline" aria-hidden="true"></span>
+                  </div>
+                  <div class="pf-period" role="group" aria-label="Budget period">
+                    <button type="button" class="pf-tick pf-period-btn is-active" id="period-monthly" aria-pressed="true"><span class="pf-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="100" d="M4 13.5 L9.5 19 L20.5 4.5"/></svg></span><span class="pf-tick-text">Monthly</span></button>
+                    <button type="button" class="pf-tick pf-period-btn" id="period-yearly" aria-pressed="false"><span class="pf-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="100" d="M4 13.5 L9.5 19 L20.5 4.5"/></svg></span><span class="pf-tick-text">Yearly</span></button>
+                  </div>
+                  <div class="pf-ruler" id="pf-ruler">
+                    <div class="pf-ruler-ticks" id="pf-ruler-ticks" aria-hidden="true"></div>
+                    <input id="budget-slider" class="pf-range" type="range" min="0" max="30000" step="100" value="3300" aria-label="Monthly coaching budget ruler">
+                    <div class="pf-ruler-labels" aria-hidden="true"><span class="pf-rlabel" style="left:3.333%">1k</span><span class="pf-rlabel" style="left:33.333%">10k</span><span class="pf-rlabel" style="left:66.667%">20k</span><span class="pf-rlabel is-last" style="left:100%">30k</span></div>
+                  </div>
+                </div>
+                <div class="pf-margin">
+                  <p class="pf-pencil pf-eq" id="budget-equivalent">= &#8377;39,600 a year</p>
+                  <p class="pf-pencil pf-fit" id="fit-count" hidden></p>
+                  <span class="pf-done" aria-hidden="true"></span>
+                </div>
+              </section>
+
+              <!-- 4 · SUBJECTS -->
+              <section class="pf-field pf-field-subjects" id="pf-field-subjects" aria-labelledby="pf-lbl-subjects">
+                <div class="pf-main">
+                  <p class="pf-label" id="pf-lbl-subjects">Subjects</p>
+                  <div class="pf-ticks pf-ticks-subjects" role="group" aria-labelledby="pf-lbl-subjects">
+                      <label class="pf-tick"><input type="checkbox" data-pf-subject="Maths"><span class="pf-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="100" d="M4 13.5 L9.5 19 L20.5 4.5"/></svg></span><span class="pf-tick-text">Maths</span></label>
+                      <label class="pf-tick"><input type="checkbox" data-pf-subject="Science"><span class="pf-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="100" d="M4 13.5 L9.5 19 L20.5 4.5"/></svg></span><span class="pf-tick-text">Science</span></label>
+                      <label class="pf-tick"><input type="checkbox" data-pf-subject="English"><span class="pf-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="100" d="M4 13.5 L9.5 19 L20.5 4.5"/></svg></span><span class="pf-tick-text">English</span></label>
+                      <label class="pf-tick"><input type="checkbox" data-pf-subject="Social Science"><span class="pf-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="100" d="M4 13.5 L9.5 19 L20.5 4.5"/></svg></span><span class="pf-tick-text">Social Science</span></label>
+                      <label class="pf-tick"><input type="checkbox" data-pf-subject="Hindi"><span class="pf-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="100" d="M4 13.5 L9.5 19 L20.5 4.5"/></svg></span><span class="pf-tick-text">Hindi</span></label>
+                      <label class="pf-tick"><input type="checkbox" data-pf-subject="Physics"><span class="pf-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="100" d="M4 13.5 L9.5 19 L20.5 4.5"/></svg></span><span class="pf-tick-text">Physics</span></label>
+                      <label class="pf-tick"><input type="checkbox" data-pf-subject="Chemistry"><span class="pf-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="100" d="M4 13.5 L9.5 19 L20.5 4.5"/></svg></span><span class="pf-tick-text">Chemistry</span></label>
+                      <label class="pf-tick"><input type="checkbox" data-pf-subject="Biology"><span class="pf-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="100" d="M4 13.5 L9.5 19 L20.5 4.5"/></svg></span><span class="pf-tick-text">Biology</span></label>
+                  </div>
+                </div>
+                <div class="pf-margin"><span class="pf-done" aria-hidden="true"></span></div>
+              </section>
+
+              <!-- 5 · ANYTHING ELSE -->
+              <section class="pf-field pf-field-why" id="pf-field-why" aria-labelledby="pf-lbl-why">
+                <div class="pf-main">
+                  <p class="pf-label" id="pf-lbl-why">Anything else we should know?</p>
+                  <div class="pf-lines pf-lines-2">
+                    <span class="pf-line" aria-hidden="true"></span>
+                    <span class="pf-line" aria-hidden="true"></span>
+                    <label class="sr-only" for="why-input">Anything else we should know</label>
+                    <textarea id="why-input" class="pf-answer pf-why" rows="2" maxlength="180" placeholder="Class 10 Boards, Maths and Science..." autocomplete="off"></textarea>
+                    <span class="pf-pen-underline" aria-hidden="true"></span>
+                  </div>
+                </div>
+                <div class="pf-margin pf-remarks">
+                  <p class="pf-remarks-head">Remarks</p>
+                  <div class="pf-stamps" id="pf-remarks" aria-live="polite"></div>
+                  <span class="pf-done" aria-hidden="true"></span>
+                </div>
+              </section>
+
+            </div>
+
+            <footer class="pf-foot">
+              <p class="pf-declare">I want centres that actually fit my budget.</p>
+              <div class="pf-foot-row">
+                <div class="pf-sign">
+                  <span class="pf-sign-line" aria-hidden="true"></span>
+                  <span class="pf-sign-label">Signature</span>
+                </div>
+                <div class="pf-submit">
+                  <p class="pf-stamp-note" id="pf-stamp-note">Find centres under &#8377;3,300</p>
+                  <button class="pf-stamp-btn" type="button" id="goto-results-btn">
+                    <span class="pf-stamp-text" id="pf-stamp-text">Find Centres</span>
+                    <span class="pf-stamp-spin" aria-hidden="true"></span>
+                  </button>
+                </div>
+              </div>
+            </footer>
+
+          </div>
         </div>
-        <p class="field-help">The AI reads this so advice fits your class and goal.</p>
-      </article>
+      </div>
 
       <!-- PAGE 2: map + centres -->
       <article class="paper-card results-card" id="results-card" aria-labelledby="results-title" hidden>
@@ -231,54 +344,118 @@
       </article>
     </section>
 
-    <!-- SCAM FINDER: student ticks + pasted offer -> AI warning-sign analysis; never declares a centre a scam -->
-    <section class="studio-view" id="view-scam" data-view-panel="scam" aria-labelledby="scam-title" hidden>
-      <article class="paper-card">
-        <h2 id="scam-title" class="sr-only">Scam Finder</h2>
-        <div class="scam-grid">
-          <div class="scam-col">
-            <p class="card-eyebrow">1 · Red flags you saw</p>
-            <div id="scam-checklist" class="scam-list"></div>
-            <div class="scam-fee-row">
-              <label class="field-label" for="scam-fee">Quoted monthly fee (₹, optional)</label>
-              <span class="fee-input-wrap"><span aria-hidden="true">₹</span><input id="scam-fee" type="number" min="0" step="50" inputmode="numeric" placeholder="Quoted fee" aria-label="Quoted monthly fee in rupees"></span>
-              <span class="verdict" id="scam-fee-verdict">Add fee to compare</span>
-            </div>
+    <!-- SCAM FINDER: live AI desk — paste an offer, AI reads it from four angles and stamps a structured verdict; never declares a centre a scam -->
+    <section class="studio-view sf-view" id="view-scam" data-view-panel="scam" aria-labelledby="scam-title" hidden>
+      <div class="sf-app" id="sf-app">
+        <header class="sf-masthead">
+          <div class="sf-masthead-copy">
+            <span class="sf-kicker">FeeFit Scam Finder</span>
+            <h2 id="scam-title" class="sf-title">Read the offer <span>before you pay.</span></h2>
           </div>
-          <div class="scam-col">
-            <p class="card-eyebrow">2 · Paste the offer (optional)</p>
-            <label class="sr-only" for="scam-offer">Paste the message, ad or fee offer from the coaching centre</label>
-            <textarea id="scam-offer" class="scam-offer" rows="6" maxlength="2000" placeholder="Paste the WhatsApp message, ad or fee offer here…"></textarea>
-            <div class="scam-extra-row">
-              <label>Centre name (optional)
-                <input id="scam-centre" class="studio-input" type="text" maxlength="80" placeholder="Name in the message" autocomplete="off">
-              </label>
-              <button class="chip chip-ghost" type="button" id="scam-example-btn">Try an example</button>
-            </div>
-            <div id="scam-mapcheck" class="scam-mapcheck" aria-live="polite" hidden></div>
+          <div class="sf-live-pill" id="sf-live" role="status" aria-live="polite">
+            <span class="sf-live-dot" aria-hidden="true"></span>
+            <span class="sf-live-text" id="sf-live-text">Waking the AI desk…</span>
+          </div>
+        </header>
+
+        <div class="sf-desk">
+          <!-- LEFT: the offer -->
+          <div class="sf-left">
+            <article class="sf-sheet sf-sheet-form">
+              <div class="sf-sheet-head">
+                <span class="sf-num-tag" aria-hidden="true">1</span>
+                <div>
+                  <h3 class="sf-sheet-title">Drop the offer here</h3>
+                  <p class="sf-sheet-sub">Paste the WhatsApp message, ad or fee slip. The AI reads it live.</p>
+                </div>
+              </div>
+
+              <label class="sf-sr" for="scam-offer">Paste the message, ad or fee offer from the coaching centre</label>
+              <div class="sf-well sf-well-offer">
+                <textarea id="scam-offer" class="sf-offer" rows="6" maxlength="3000" spellcheck="false" placeholder="Paste the message here… e.g. “Admission open! 100% result guaranteed. Pay today in cash and get 20% off…”"></textarea>
+                <div class="sf-well-foot">
+                  <span class="sf-count" id="sf-count">0 / 3000</span>
+                  <span class="sf-well-actions">
+                    <button type="button" class="sf-press-btn sf-btn-sm" id="sf-paste-btn">Paste</button>
+                    <button type="button" class="sf-press-btn sf-btn-sm" id="sf-clear-btn">Clear</button>
+                  </span>
+                </div>
+              </div>
+
+              <div class="sf-samples">
+                <span class="sf-mini-label">No message handy? Load a sample:</span>
+                <div class="sf-sample-row">
+                  <button type="button" class="sf-press-btn sf-btn-sm sf-sample-btn" data-sf-sample="pressure">Pushy WhatsApp offer</button>
+                  <button type="button" class="sf-press-btn sf-btn-sm sf-sample-btn" data-sf-sample="calm">Normal fee message</button>
+                </div>
+              </div>
+
+              <div class="sf-field-grid">
+                <label class="sf-field" for="scam-centre">
+                  <span class="sf-mini-label">Centre name <em>optional</em></span>
+                  <span class="sf-well sf-well-input">
+                    <input id="scam-centre" type="text" maxlength="80" placeholder="Name in the message" autocomplete="off">
+                    <span class="sf-found-tag" id="sf-centre-found" hidden>read by AI</span>
+                  </span>
+                </label>
+                <label class="sf-field" for="scam-fee">
+                  <span class="sf-mini-label">Quoted fee (₹ / month) <em>optional</em></span>
+                  <span class="sf-well sf-well-input sf-well-fee">
+                    <span class="sf-rupee" aria-hidden="true">₹</span>
+                    <input id="scam-fee" type="number" min="0" step="50" inputmode="numeric" placeholder="0">
+                    <span class="sf-found-tag" id="sf-fee-found" hidden>found by AI</span>
+                  </span>
+                </label>
+              </div>
+
+              <div class="sf-fee-strip">
+                <span class="sf-stamp sf-stamp-idle" id="scam-fee-verdict">Add fee to compare</span>
+                <span class="sf-budget-note" id="sf-budget-note"></span>
+              </div>
+
+              <div class="sf-context">
+                <p class="sf-mini-label sf-context-title">Other things you noticed <em>tap any that happened — optional</em></p>
+                <div class="sf-flag-cloud" id="scam-checklist" role="group" aria-label="Other warning signs you noticed"></div>
+              </div>
+
+              <div class="sf-run-row">
+                <button type="button" class="sf-cta" id="scam-ai-btn">
+                  <span class="sf-cta-dot" aria-hidden="true"></span>
+                  <span id="scam-ai-btn-label">Scan this offer with AI</span>
+                  <span class="sf-cta-arrow" aria-hidden="true">→</span>
+                </button>
+                <button type="button" class="sf-press-btn sf-auto-pill is-on" id="sf-auto-btn" aria-pressed="true" title="Scan automatically when you paste or change something">
+                  <span class="sf-auto-dot" aria-hidden="true"></span> Auto-scan
+                </button>
+              </div>
+              <p class="sf-privacy-line"><span class="sf-privacy-dot" aria-hidden="true"></span>Your text goes only to the AI models on this app’s server. Keys never reach this page.</p>
+            </article>
+          </div>
+
+          <!-- RIGHT: the AI desk output -->
+          <div class="sf-right">
+            <article class="sf-sheet sf-sheet-board" id="sf-board">
+              <div class="sf-board-head">
+                <div class="sf-sheet-head sf-sheet-head-tight">
+                  <span class="sf-num-tag sf-num-tag-ink" aria-hidden="true">2</span>
+                  <div>
+                    <h3 class="sf-sheet-title">The AI read</h3>
+                    <p class="sf-sheet-sub" id="sf-board-sub">Seven AI passes, four angles, one stamped sheet.</p>
+                  </div>
+                </div>
+              </div>
+              <div class="sf-pipeline" id="sf-pipeline" hidden></div>
+              <div class="sf-result" id="sf-result" aria-live="polite"></div>
+            </article>
           </div>
         </div>
-        <p id="scam-tally" class="scam-tally" aria-live="polite"></p>
-        <div class="scam-ai-actions">
-          <button class="btn-primary" type="button" id="scam-ai-btn">Analyse with AI →</button>
-          <span class="field-help">AI sees only your ticks, the pasted text, the map check and your budget. Warning signs — not a legal verdict.</span>
-        </div>
-        <div id="scam-ai-answer" class="ai-answer scam-ai-answer" aria-live="polite" hidden></div>
-        <details class="scam-safe">
-          <summary>Do this before you pay</summary>
-          <ul>
-            <li>Visit with a parent. See the classroom. Talk to students.</li>
-            <li>Get the fee list and refund policy in writing.</li>
-            <li>Pay only against a written receipt. No cash before visiting.</li>
-            <li>Money taken on a false promise? Call 1930 or cybercrime.gov.in.</li>
-          </ul>
-        </details>
-      </article>
+      </div>
     </section>
   </main>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="demo-centres.js"></script>
+  <script src="scam-finder.js"></script>
   <script src="studio.js"></script>
 </body>
 </html>
