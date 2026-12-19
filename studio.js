@@ -701,9 +701,9 @@
   $('ai-preset').addEventListener('change', function () {
     var presets = {
       tokenharbor: { endpoint: 'https://tokenharbor.ai/v1', model: 'deepseek-v4.1-flash:free' },
-      tokenrouter: { endpoint: 'https://api.tokenrouter.com/v1', model: 'z-ai/glm-5.3-free' },
-      openrouter: { endpoint: 'https://openrouter.ai/api/v1', model: '' },
-      groq: { endpoint: 'https://api.groq.com/openai/v1', model: '' }
+      groq: { endpoint: 'https://api.groq.com/openai/v1', model: 'qwen/qwen3.8-27b' },
+      openrouter: { endpoint: 'https://openrouter.ai/api/v1', model: 'openrouter/free' },
+      gemini: { endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-flash-latest' }
     };
     if (presets[this.value]) {
       $('ai-endpoint').value = presets[this.value].endpoint;
