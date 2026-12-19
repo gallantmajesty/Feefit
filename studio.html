@@ -3,10 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f4efe4">
+  <meta name="theme-color" content="#f5f5f2">
   <title>FeeFit Studio — find coaching near you</title>
-  <meta name="description" content="Find real coaching centres near you, set your monthly budget, add fees you found, and see what fits. Simple, paper-soft, no sign-in.">
+  <meta name="description" content="Tell FeeFit where you are and your coaching budget (monthly or yearly). Real centres on a live map, ranked by distance, priced only with fees you add.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232e4b34'/%3E%3Crect x='6' y='11' width='20' height='10' rx='2' fill='none' stroke='%23e8a33d' stroke-width='1.8'/%3E%3Ccircle cx='16' cy='16' r='2.6' fill='%23f3ecdd'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="studio.css">
 </head>
@@ -19,7 +20,7 @@
         <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><rect x="3" y="10" width="26" height="12" rx="3" stroke="currentColor" stroke-width="1.6"/><circle cx="16" cy="16" r="3" fill="currentColor"/><path d="M3 16h5M24 16h5" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2.5 2.5"/></svg></span>
         <span>FeeFit <span class="studio-tag">Studio</span></span>
       </a>
-      <span class="guest-pill">No sign-in · your things stay in this browser</span>
+      <span class="guest-pill">No sign-in · stays in this browser</span>
       <span id="shortlist-pill" class="status-pill">0 shortlisted</span>
       <a class="text-btn" href="index.html">Back to site</a>
     </div>
@@ -27,85 +28,99 @@
 
   <main id="studio-main" class="studio-main">
     <section class="studio-view" id="view-dashboard" data-view-panel="dashboard" aria-labelledby="dash-title">
-      <h1 id="dash-title" class="studio-h1">Find coaching near you.</h1>
-      <p class="studio-lede">Three small steps. Real centres from the map, your budget, your fees — nothing invented.</p>
+      <h1 id="dash-title" class="studio-h1">Coaching near you, within your budget.</h1>
 
-      <!-- STEP 1 -->
-      <article class="paper-card step-card">
-        <p class="step-eyebrow">Step 1 · Where are you?</p>
-        <label class="sr-only" for="place-input">Search your city or area</label>
-        <div class="search-row big">
-          <input id="place-input" type="search" placeholder="Type your area or city — e.g. Andheri, Mumbai…" autocomplete="off" spellcheck="false" aria-describedby="place-help">
-          <button class="btn-primary btn-small" type="button" id="place-search-btn">Search</button>
-        </div>
-        <div id="place-suggestions" class="suggestions" role="listbox" aria-label="Place suggestions" hidden></div>
-        <p id="place-help" class="field-help">Start typing and pick your place. The map and centres update from OpenStreetMap.</p>
-        <div class="chip-row" aria-label="Demo places">
-          <button class="chip" type="button" data-demo-place="mumbai">Mumbai</button>
-          <button class="chip" type="button" data-demo-place="delhi">Delhi</button>
-          <button class="chip" type="button" data-demo-place="bengaluru">Bengaluru</button>
-          <button class="chip chip-ghost" type="button" id="locate-btn">📍 Use my location</button>
-        </div>
-        <p id="locate-msg" class="field-help" aria-live="polite"></p>
-      </article>
+      <!-- FIRST PAGE: only location + budget -->
+      <div class="first-grid">
+        <article class="paper-card">
+          <p class="card-eyebrow">Where are you?</p>
+          <label class="sr-only" for="place-input">Search your city or area</label>
+          <div class="search-row">
+            <input id="place-input" type="search" placeholder="Your area or city — e.g. Andheri, Mumbai" autocomplete="off" spellcheck="false" aria-describedby="place-help">
+            <button class="btn-primary btn-small" type="button" id="place-search-btn">Search</button>
+          </div>
+          <div id="place-suggestions" class="suggestions" role="listbox" aria-label="Place suggestions" hidden></div>
+          <p id="place-help" class="field-help">Start typing and pick your place. Centres load live from OpenStreetMap.</p>
+          <div class="chip-row">
+            <button class="chip chip-ghost" type="button" id="locate-btn">Use my location</button>
+            <button class="chip" type="button" data-demo-place="mumbai">Mumbai</button>
+            <button class="chip" type="button" data-demo-place="delhi">Delhi</button>
+            <button class="chip" type="button" data-demo-place="bengaluru">Bengaluru</button>
+          </div>
+          <p id="locate-msg" class="field-help" aria-live="polite"></p>
+          <p id="dash-status" class="dash-status" role="status" aria-live="polite">Loading live centres for Mumbai…</p>
+        </article>
 
-      <!-- STEP 2 -->
-      <article class="paper-card step-card">
-        <p class="step-eyebrow">Step 2 · Your monthly coaching budget</p>
-        <div class="budget-row">
-          <span class="rupee">₹</span>
-          <input id="budget-input" type="number" min="0" step="100" value="3300" inputmode="numeric" aria-label="Monthly coaching budget in rupees">
-        </div>
-        <input id="budget-slider" type="range" min="0" max="20000" step="100" value="3300" aria-label="Monthly coaching budget slider">
-        <div class="step2-row">
-          <label>Show centres within
-            <select id="radius-select" class="studio-select inline">
-              <option value="3">3 km</option>
-              <option value="5" selected>5 km</option>
-              <option value="10">10 km</option>
-              <option value="15">15 km</option>
-            </select>
-          </label>
-          <label>Sort
-            <select id="sort-select" class="studio-select inline">
-              <option value="distance" selected>Nearest first</option>
-              <option value="fee">Lowest fee I added</option>
-              <option value="contact">Has phone/website first</option>
-            </select>
-          </label>
-        </div>
-        <p class="field-help">Every centre card below compares the fee you type against this budget.</p>
-      </article>
+        <article class="paper-card">
+          <p class="card-eyebrow">Your coaching budget</p>
+          <div class="period-toggle" role="group" aria-label="Budget period">
+            <button type="button" class="period-btn is-active" id="period-monthly" aria-pressed="true">Monthly</button>
+            <button type="button" class="period-btn" id="period-yearly" aria-pressed="false">Yearly</button>
+          </div>
+          <div class="budget-row">
+            <span class="rupee">₹</span>
+            <input id="budget-input" type="number" min="0" step="100" value="3300" inputmode="numeric" aria-label="Coaching budget amount in rupees">
+            <span class="period-suffix" id="period-suffix">/ month</span>
+          </div>
+          <input id="budget-slider" type="range" min="0" max="20000" step="100" value="3300" aria-label="Monthly coaching budget slider">
+          <p class="field-help" id="budget-equivalent">That is ₹39,600 a year.</p>
+          <div class="step2-row">
+            <label>Distance
+              <select id="radius-select" class="studio-select inline">
+                <option value="3">Within 3 km</option>
+                <option value="5" selected>Within 5 km</option>
+                <option value="10">Within 10 km</option>
+                <option value="15">Within 15 km</option>
+              </select>
+            </label>
+            <label>Sort
+              <select id="sort-select" class="studio-select inline">
+                <option value="distance" selected>Nearest first</option>
+                <option value="fee">Lowest fee I added</option>
+                <option value="contact">Has phone/website first</option>
+              </select>
+            </label>
+          </div>
+        </article>
+      </div>
 
-      <!-- STEP 3 -->
-      <article class="paper-card step-card">
-        <p class="step-eyebrow">Step 3 · Centres near <span id="result-place-label">—</span></p>
-        <p id="dash-status" class="dash-status" role="status" aria-live="polite">Pick a demo city above to begin — it works offline. Or search your own area for live results.</p>
-        <div class="map-wrap">
-          <iframe id="result-map" title="Map of the searched area" loading="lazy"></iframe>
-          <div id="map-fallback" class="map-fallback" hidden>Map unavailable right now — the list below still works.</div>
-        </div>
+      <!-- RESULTS: map left, centres right -->
+      <article class="paper-card results-card" aria-labelledby="results-title">
         <div class="results-head">
-          <strong id="result-count">No place searched yet</strong>
-          <span id="result-source" class="result-source"></span>
-          <button class="row-btn" type="button" id="ai-summary-btn" hidden>AI: explain these centres simply</button>
+          <div>
+            <h2 id="results-title" class="results-title">Centres near <span id="result-place-label">—</span></h2>
+            <p class="results-sub"><strong id="result-count">No place searched yet</strong> <span id="result-source" class="result-source"></span></p>
+          </div>
+          <label class="filter-label">Find by name
+            <input id="centre-filter" class="studio-input inline-input" type="search" placeholder="e.g. Aakash" autocomplete="off" spellcheck="false">
+          </label>
         </div>
+
         <div id="ai-summary" class="ai-answer" aria-live="polite" hidden></div>
-        <div id="result-error" class="notice notice-error" role="alert" hidden></div>
-        <div id="results-list"></div>
-        <div id="results-empty" class="empty-state" hidden>
-          Nothing is mapped here yet. Try a wider distance above, or a nearby area name — FeeFit shows what exists and says so plainly when it doesn&#8217;t.
+
+        <div class="results-grid">
+          <div class="map-box">
+            <div id="result-map" class="result-map" aria-label="Map showing coaching centres near you"></div>
+            <p class="map-note">Numbered pins match the list. Click a pin or a card to jump between them.</p>
+          </div>
+          <div class="list-box">
+            <div id="result-error" class="notice notice-error" role="alert" hidden></div>
+            <div id="results-list"></div>
+            <div id="results-empty" class="empty-state" hidden>
+              Nothing is mapped here yet. Try a wider distance above, or a nearby area name — FeeFit shows what exists and says so plainly when it doesn&#8217;t.
+            </div>
+            <p class="field-help">On any card, type the fee you were actually quoted and tap Shortlist for the best fits. Fees are yours — never invented.</p>
+            <button class="row-btn" type="button" id="ai-summary-btn" hidden>AI: analyse these centres for me</button>
+          </div>
         </div>
-        <p class="field-help">Tip: type the fee you were actually quoted into a card. FeeFit then shows within budget / over by how much. It never guesses a fee.</p>
       </article>
     </section>
 
     <!-- YOUR MONTH -->
     <section class="studio-view" id="view-plan" data-view-panel="plan" aria-labelledby="plan-title">
-      <article class="paper-card step-card">
-        <p class="step-eyebrow">Your month</p>
+      <article class="paper-card">
+        <p class="card-eyebrow">Your month</p>
         <h2 id="plan-title" class="studio-h2">Does it add up?</h2>
-        <p class="studio-lede small">Centres you shortlisted (tap Shortlist on any card above), with your fees + a travel estimate you control.</p>
         <div id="plan-list"></div>
         <dl class="plan-rows">
           <div><dt>Coaching fees (yours)</dt><dd id="plan-fees">₹0</dd></div>
@@ -119,21 +134,21 @@
           <label>Travel ₹ per km <input id="perkm-input" type="number" min="0" step="1" value="8" class="studio-input inline-input"></label>
           <label>Goal to save for (₹, optional) <input id="goal-input" type="number" min="0" step="500" placeholder="e.g. 10000" class="studio-input inline-input"></label>
         </div>
-        <p class="field-help">Travel estimate = 2 × distance × class days × ₹ per km. These are your assumptions — change them and totals recompute.</p>
+        <p class="field-help">Travel = 2 × distance × class days × ₹ per km. Your assumptions — change them and totals recompute.</p>
         <p id="plan-goal" class="plan-goal" aria-live="polite"></p>
-        <button class="text-btn" type="button" data-goto="dashboard">← Add more centres</button>
+        <button class="text-btn" type="button" data-goto="dashboard">← Back to centres</button>
         <button class="button-danger" type="button" id="clear-all">Delete my shortlist &amp; fees</button>
       </article>
 
       <!-- AI ASK (simple) -->
-      <article class="paper-card step-card ai-simple" aria-labelledby="ai-title">
-        <p class="step-eyebrow">AI helper</p>
-        <h2 id="ai-title" class="studio-h2">Confused? Ask AI in simple words.</h2>
-        <p class="studio-lede small">The AI only reads what is already on this page — your budget, your fees, distances — and explains it simply. It cannot invent a fee or a centre. Example: &#8220;Can I afford my shortlist?&#8221;</p>
+      <article class="paper-card ai-simple" aria-labelledby="ai-title">
+        <p class="card-eyebrow">AI helper</p>
+        <h2 id="ai-title" class="studio-h2">Ask AI about your plan.</h2>
+        <p class="studio-lede small">The AI reads your budget, your fees and the distances on this page, then analyses and answers in simple words. It cannot invent a fee or a centre.</p>
         <div class="chip-row" aria-label="Suggested questions">
+          <button class="chip" type="button" data-ai-question="Analyse my results and shortlist against my budget. What should I do first?">Analyse my situation</button>
           <button class="chip" type="button" data-ai-question="Can I afford my shortlist this month? Explain in simple words.">Can I afford my shortlist?</button>
           <button class="chip" type="button" data-ai-question="Which shortlisted centre is cheapest overall including travel? Why?">Cheapest including travel?</button>
-          <button class="chip" type="button" data-ai-question="How can I reach my savings goal faster? Give realistic steps using my numbers.">Reach my goal faster?</button>
         </div>
         <label class="sr-only" for="ai-question">Ask about your plan</label>
         <div class="ai-row">
@@ -146,11 +161,11 @@
           <label class="field-label" for="ai-preset">Provider</label>
           <select id="ai-preset" class="studio-select">
             <option value="pollinations">Pollinations — free, no key (default)</option>
-            <option value="tokenharbor">TokenHarbor — your thk_live key, free models</option>
-            <option value="tokenrouter">TokenRouter — your key, free models</option>
-            <option value="groq">Groq — your key</option>
-            <option value="openrouter">OpenRouter — your key</option>
-            <option value="gemini">Gemini — your key</option>
+            <option value="tokenharbor">TokenHarbor — free models (DeepSeek / MiMo)</option>
+            <option value="tokenrouter">TokenRouter — free models</option>
+            <option value="groq">Groq</option>
+            <option value="openrouter">OpenRouter</option>
+            <option value="gemini">Gemini</option>
             <option value="custom">Custom OpenAI-compatible gateway</option>
           </select>
           <label class="field-label" for="ai-endpoint">API base URL</label>
@@ -162,27 +177,26 @@
           <p id="ai-provider-status" class="copy-status" aria-live="polite"></p>
           <div class="coach-context-body" id="coach-context-body" hidden></div>
           <button class="row-btn" type="button" id="coach-refresh" hidden>Refresh context</button>
-          <div id="chat-log" class="chat-log" aria-label="Conversation with FeeFit AI" aria-live="polite" hidden></div>
+          <div id="chat-log" class="chat-log" aria-live="polite" hidden></div>
           <input id="chat-input" type="hidden">
           <button class="btn-primary btn-small" type="button" id="chat-send" hidden>Ask AI</button>
         </details>
-        <p id="coach-anchor" hidden></p>
       </article>
     </section>
 
     <!-- METHOD (small) -->
     <section class="studio-view" id="view-method" data-view-panel="method" aria-labelledby="method-title">
-      <article class="paper-card step-card method-simple">
-        <p class="step-eyebrow">How the numbers work</p>
+      <article class="paper-card method-simple">
+        <p class="card-eyebrow">How the numbers work</p>
         <h2 id="method-title" class="studio-h2">Real map. Real distances. Your fees.</h2>
         <ul class="method-list">
           <li><strong>Centres:</strong> real places from OpenStreetMap (live search; demo cities have a saved snapshot for offline).</li>
-          <li><strong>Distance:</strong> straight-line km from your searched place, computed — a planning figure, not a bus route.</li>
+          <li><strong>Map pins:</strong> every listed centre is pinned and numbered to match its card. Distance is straight-line km from your place — a planning figure, not a bus route.</li>
           <li><strong>Fees:</strong> only the ones you type. The map rarely lists fees, so FeeFit never guesses one.</li>
-          <li><strong>AI:</strong> reads this page&#8217;s numbers and explains them. It is told never to invent fees/centres. If AI is unreachable, FeeFit answers from its own calculations and says so.</li>
-          <li><strong>Privacy:</strong> budget, fees and shortlist stay in this browser. Nothing is uploaded.</li>
+          <li><strong>AI:</strong> analyses your results against your budget using providers you pick (free DeepSeek/MiMo via TokenHarbor, TokenRouter, Groq, OpenRouter, Gemini, or the keyless default). It sees only this page&#8217;s numbers and is told never to invent fees/centres. If AI is unreachable, FeeFit answers from its own calculations and says so.</li>
+          <li><strong>Privacy:</strong> budget, fees and shortlist stay in this browser.</li>
         </ul>
-        <p class="field-help">Sources: OpenStreetMap contributors (ODbL) · place search by Open-Meteo · map by OpenStreetMap.</p>
+        <p class="field-help">Sources: OpenStreetMap contributors (ODbL) · place search by Open-Meteo · map tiles by OpenStreetMap.</p>
       </article>
     </section>
   </main>
@@ -197,6 +211,7 @@
     </div>
   </footer>
 
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="demo-centres.js"></script>
   <script src="studio.js"></script>
 </body>

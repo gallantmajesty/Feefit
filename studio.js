@@ -38,6 +38,7 @@
     place: null,            // {id?, name, lat, lon}
     centres: [],            // current results (with distanceKm from place)
     budget: parseFloat(loadJSON(LS_BUDGET, 3300)) || 0,
+    period: 'monthly', filterText: '',
     radiusKm: 5, sort: 'distance', source: ''
   };
   var EXCLUDE_AMENITY = ['college', 'university', 'hospital', 'clinic', 'kindergarten', 'community_centre', 'library'];
@@ -107,16 +108,68 @@
     $('shortlist-pill').textContent = shortlist.length + (shortlist.length === 1 ? ' shortlisted' : ' shortlisted');
   }
 
-  /* ---------- map ---------- */
+  /* ---------- live map (Leaflet + OSM tiles, numbered centre pins) ---------- */
+  var studioMap = null, markerLayer = null, mapMarkers = {};
+  function ensureMap() {
+    if (studioMap || typeof L === 'undefined') return;
+    studioMap = L.map('result-map').setView([19.076, 72.8777], 12);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>'
+    }).addTo(studioMap);
+    markerLayer = L.layerGroup().addTo(studioMap);
+  }
+  function pinIcon(label, cls) {
+    return L.divIcon({ className: '', html: '<div class="pin-num ' + (cls || '') + '">' + label + '</div>', iconSize: [26, 26], iconAnchor: [13, 13] });
+  }
+  function highlightCard(id) {
+    document.querySelectorAll('.centre-card.is-highlight').forEach(function (c) { c.classList.remove('is-highlight'); });
+    var card = document.querySelector('.centre-card[data-centre-id="' + id + '"]');
+    if (card) {
+      card.classList.add('is-highlight');
+      card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setTimeout(function () { card.classList.remove('is-highlight'); }, 1800);
+    }
+  }
+  function focusCentre(id) {
+    var m = mapMarkers[id];
+    if (studioMap && m && m.getLatLng) {
+      var ll = m.getLatLng();
+      studioMap.flyTo(ll, Math.max(studioMap.getZoom(), 14));
+      setTimeout(function () { m.openPopup(); }, 450);
+    }
+    highlightCard(id);
+  }
+  function syncMapMarkers(centres) {
+    if (!studioMap || !markerLayer || !state.place) return;
+    markerLayer.clearLayers();
+    mapMarkers = {};
+    L.marker([state.place.lat, state.place.lon], { icon: pinIcon('YOU', 'is-you') })
+      .bindPopup('<strong>You searched here</strong><br>' + esc(state.place.name))
+      .addTo(markerLayer);
+    (centres || []).forEach(function (c, i) {
+      var v = verdictFor(c);
+      var feeTxt = isNum(fees[c.id]) ? fmtINR(fees[c.id]) + '/month — ' + v.text : 'Fee not added yet';
+      var html = '<strong>' + (i + 1) + '. ' + esc(c.name) + '</strong><br>' + fmtKm(c.distanceKm) + ' away<br>' + esc(feeTxt) +
+        '<br><a href="https://www.google.com/maps/search/?api=1&amp;query=' + c.lat + ',' + c.lon + '" target="_blank" rel="noopener noreferrer">Directions ↗</a>';
+      var mk = L.marker([c.lat, c.lon], { icon: pinIcon(String(i + 1)) }).bindPopup(html);
+      mk.on('click', function () { highlightCard(c.id); });
+      mk.addTo(markerLayer);
+      mapMarkers[c.id] = mk;
+    });
+  }
   function updateMap(place, radiusKm) {
-    var iframe = $('result-map'), fb = $('map-fallback');
-    if (!place) { iframe.removeAttribute('src'); return; }
-    var dLat = radiusKm / 111, dLon = radiusKm / (111 * Math.max(Math.cos(place.lat * Math.PI / 180), 0.2));
-    var bbox = [place.lon - dLon, place.lat - dLat, place.lon + dLon, place.lat + dLat]
-      .map(function (v) { return v.toFixed(5); }).join('%2C');
-    fb.hidden = true; iframe.style.display = '';
-    iframe.onerror = function () { iframe.style.display = 'none'; fb.hidden = false; };
-    iframe.src = 'https://www.openstreetmap.org/export/embed.html?bbox=' + bbox + '&layer=mapnik&marker=' + place.lat + '%2C' + place.lon;
+    var el = $('result-map');
+    if (!place || !el) return;
+    ensureMap();
+    if (!studioMap) {
+      el.innerHTML = '<div class="map-fallback">Live map could not load (needs internet for map tiles) — the ranked list still works.</div>';
+      return;
+    }
+    var zoom = radiusKm <= 3 ? 13 : radiusKm <= 5 ? 12 : radiusKm <= 10 ? 11 : 10;
+    studioMap.setView([place.lat, place.lon], zoom);
+    setTimeout(function () { studioMap.invalidateSize(); }, 60);
+    syncMapMarkers(sortedCentres());
   }
 
   /* ---------- results rendering ---------- */
@@ -147,7 +200,9 @@
   function isShortlisted(id) { return shortlist.some(function (c) { return c.id === id; }); }
   function renderResults() {
     var list = $('results-list'), empty = $('results-empty');
-    var centres = sortedCentres();
+    var centres = sortedCentres().filter(function (c) {
+      return !state.filterText || c.name.toLowerCase().indexOf(state.filterText) > -1;
+    });
     $('result-place-label').textContent = state.place ? state.place.name : '—';
     if (!state.place) {
       $('result-count').textContent = 'No place searched yet';
@@ -163,7 +218,7 @@
     $('ai-summary-btn').hidden = !centres.length;
     if (!centres.length) { list.innerHTML = ''; empty.hidden = false; return; }
     empty.hidden = true;
-    list.innerHTML = centres.map(function (c) {
+    list.innerHTML = centres.map(function (c, idx) {
       var v = verdictFor(c);
       var feeVal = isNum(fees[c.id]) ? fees[c.id] : '';
       var links = [];
@@ -171,8 +226,8 @@
       if (c.website) links.push('<a href="' + esc(c.website.indexOf('http') === 0 ? c.website : 'https://' + c.website) + '" target="_blank" rel="noopener noreferrer">Website ↗</a>');
       links.push('<a href="https://www.google.com/maps/search/?api=1&amp;query=' + c.lat + ',' + c.lon + '" target="_blank" rel="noopener noreferrer">Directions ↗</a>');
       return '<article class="centre-card" data-centre-id="' + esc(c.id) + '">' +
-        '<div class="centre-top"><div><h3>' + esc(c.name) + '</h3>' +
-        '<p class="centre-meta">' + esc(c.address || c.amenity || 'Coaching centre on OpenStreetMap') + '</p></div>' +
+        '<div class="centre-top"><div class="centre-name"><span class="centre-num" aria-hidden="true">' + (idx + 1) + '</span><div><h3>' + esc(c.name) + '</h3>' +
+        '<p class="centre-meta">' + esc(c.address || c.amenity || 'Coaching centre on OpenStreetMap') + '</p></div></div>' +
         '<span class="centre-dist">' + fmtKm(c.distanceKm) + '</span></div>' +
         '<div class="centre-links">' + links.join('') + '</div>' +
         '<div class="centre-fee-row">' +
@@ -195,11 +250,19 @@
         var centre = state.centres.filter(function (c) { return c.id === id; })[0];
         if (centre && vd) { var nv = verdictFor(centre); vd.className = 'verdict ' + nv.cls; vd.textContent = nv.text; }
         updateShortlistSnapshots();
+        syncMapMarkers(centres);
       });
     });
     list.querySelectorAll('[data-toggle-shortlist]').forEach(function (btn) {
       btn.addEventListener('click', function () { toggleShortlist(btn.getAttribute('data-toggle-shortlist')); });
     });
+    list.querySelectorAll('.centre-card').forEach(function (card) {
+      card.addEventListener('click', function (e) {
+        if (e.target.closest('input,button,a')) return;
+        focusCentre(card.getAttribute('data-centre-id'));
+      });
+    });
+    syncMapMarkers(centres);
   }
   function toggleShortlist(id) {
     if (isShortlisted(id)) {
@@ -233,6 +296,7 @@
     updateMap(place, state.radiusKm);
     hideError();
     renderResults();
+    scheduleAiAnalysis();
   }
   function loadDemoPlace(id) {
     var demo = window.FEETFIT_DEMO;
@@ -453,17 +517,39 @@
   });
 
   /* left-box controls */
-  function syncBudgetInputs(from) {
-    if (from !== 'input') $('budget-input').value = state.budget;
-    if (from !== 'slider') $('budget-slider').value = Math.min(state.budget, 20000);
+  function syncBudgetDisplay() {
+    var monthly = state.budget;
+    $('budget-input').value = state.period === 'yearly' ? monthly * 12 : monthly;
+    $('budget-slider').value = Math.min(monthly, 20000);
+    $('period-suffix').textContent = state.period === 'yearly' ? '/ year' : '/ month';
+    $('budget-equivalent').textContent = state.period === 'yearly'
+      ? 'That is ' + fmtINR(monthly) + ' a month.'
+      : 'That is ' + fmtINR(monthly * 12) + ' a year.';
+    var mBtn = $('period-monthly'), yBtn = $('period-yearly');
+    mBtn.classList.toggle('is-active', state.period === 'monthly');
+    yBtn.classList.toggle('is-active', state.period === 'yearly');
+    mBtn.setAttribute('aria-pressed', state.period === 'monthly' ? 'true' : 'false');
+    yBtn.setAttribute('aria-pressed', state.period === 'yearly' ? 'true' : 'false');
   }
   function onBudgetChange(from) {
-    var v = parseFloat(from === 'slider' ? $('budget-slider').value : $('budget-input').value);
-    state.budget = isNum(v) && v >= 0 ? Math.round(v) : 0;
+    if (from === 'slider') {
+      state.budget = Math.max(0, Math.round(parseFloat($('budget-slider').value) || 0));
+    } else {
+      var v = parseFloat($('budget-input').value);
+      if (!isNum(v) || v < 0) v = 0;
+      state.budget = state.period === 'yearly' ? Math.round(v / 12) : Math.round(v);
+    }
     saveJSON(LS_BUDGET, state.budget);
-    syncBudgetInputs(from);
+    syncBudgetDisplay();
     renderResults();
+    scheduleAiAnalysis();
   }
+  $('period-monthly').addEventListener('click', function () { state.period = 'monthly'; syncBudgetDisplay(); });
+  $('period-yearly').addEventListener('click', function () { state.period = 'yearly'; syncBudgetDisplay(); });
+  $('centre-filter').addEventListener('input', function () {
+    state.filterText = this.value.trim().toLowerCase();
+    renderResults();
+  });
   $('budget-input').addEventListener('change', function () { onBudgetChange('input'); });
   $('budget-slider').addEventListener('input', function () { onBudgetChange('slider'); });
   $('radius-select').addEventListener('change', function () {
@@ -797,13 +883,40 @@
     if (e.key === 'Enter') { e.preventDefault(); sendChat(this.value); this.value = ''; }
   });
 
+  /* ---------- automatic AI analysis of current results ---------- */
+  var aiSchedTimer = null, aiSchedSig = '';
+  function writeAiSummary(text, label) {
+    var box = $('ai-summary');
+    if (!box) return;
+    box.hidden = false;
+    box.textContent = '';
+    var p = document.createElement('span'); p.textContent = text;
+    var s = document.createElement('span'); s.className = 'ai-source'; s.textContent = label;
+    box.appendChild(p); box.appendChild(s);
+  }
+  function runAiAnalysis() {
+    var prompt = AI_RULES + 'Analyse these results for the student: which centres look best first and why (distance, priced within/over budget, contact available), what fee information is still missing, and one clear next step. Use only the data below.\n\nDATA:\n' + fullCoachContext();
+    callAI(prompt).then(function (text) {
+      writeAiSummary(text, 'AI analysis · based only on the numbers here');
+    }).catch(function () {
+      writeAiSummary(deterministicSummary(), 'AI unavailable — FeeFit calculation');
+    });
+  }
+  function scheduleAiAnalysis() {
+    if (!state.place || !state.centres.length) return;
+    var sig = state.place.name + '|' + state.centres.length + '|' + state.budget + '|' + state.radiusKm + '|' + state.sort;
+    if (sig === aiSchedSig) return;
+    aiSchedSig = sig;
+    clearTimeout(aiSchedTimer);
+    aiSchedTimer = setTimeout(runAiAnalysis, 1000);
+  }
+
   /* ---------- init ---------- */
   $('ai-preset').value = aiSettings.preset || 'pollinations';
   $('ai-endpoint').value = aiSettings.endpoint || '';
   $('ai-model').value = aiSettings.model || '';
   $('ai-key').value = aiSettings.key || '';
-  $('budget-input').value = state.budget;
-  $('budget-slider').value = Math.min(state.budget, 20000);
+  syncBudgetDisplay();
   updateShortlistPill();
   route();
   // Live-first: fetch Mumbai live on load; the bundled snapshot is only the
