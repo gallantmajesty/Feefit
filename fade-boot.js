@@ -34277,7 +34277,8 @@ void main() {
   color = mix(color, uRimColor, rimStep);
   color = mix(color, photo, photoStep);
   float alpha = mix(cellAlpha, photoAlpha, photoStep);
-  fragColor = vec4(color, alpha * uIntro);
+  alpha *= uIntro;
+  fragColor = vec4(color * alpha, alpha);
 }
 `;
 var DitherVeil = ({
@@ -34335,7 +34336,7 @@ var DitherVeil = ({
     const renderer = new Renderer({
       dpr: Math.min(window.devicePixelRatio || 1, 2),
       alpha: true,
-      premultipliedAlpha: false,
+      premultipliedAlpha: true,
       antialias: false
     });
     const gl = renderer.gl;
