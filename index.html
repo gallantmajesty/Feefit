@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#15130f">
+  <title>FeeFit — coaching that fits your budget</title>
+  <meta name="description" content="FeeFit helps students find real coaching centres near them that fit their monthly money. Real map locations, honest fees — the fees you enter yourself.">
+  <meta property="og:title" content="FeeFit — coaching that fits your budget">
+  <meta property="og:description" content="Set your monthly budget. See real coaching centres near you. Shortlist, plan the month, stay in budget.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2315130f'/%3E%3Crect x='6' y='11' width='20' height='10' rx='2' fill='none' stroke='%23e8a33d' stroke-width='1.8'/%3E%3Ccircle cx='16' cy='16' r='2.6' fill='%23f3ecdd'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#how">Skip to how it works</a>
+
+  <header class="site-header">
+    <a class="brand" href="#top" aria-label="FeeFit home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" fill="none"><rect x="3" y="10" width="26" height="12" rx="3" stroke="currentColor" stroke-width="1.6"/><circle cx="16" cy="16" r="3" fill="currentColor"/><path d="M3 16h5M24 16h5" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2.5 2.5"/></svg>
+      </span>
+      <span>FeeFit</span>
+    </a>
+    <nav class="site-nav" aria-label="Main navigation">
+      <a href="#how">How it works</a>
+      <a href="#honest">Honest data</a>
+      <a href="#faq">FAQ</a>
+      <a class="nav-studio" href="studio.html">Studio</a>
+    </nav>
+    <div class="header-meta">
+      <span class="status-pill"><span class="pulse"></span> EC1</span>
+      <span class="header-divider"></span>
+      <span>ATLAS 2026</span>
+    </div>
+  </header>
+
+  <main id="top" class="dark">
+    <!-- 01 HERO -->
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="eyebrow-rule"></span> 01 · Student Budget Coach</p>
+        <h1 id="hero-title">Coaching that fits<br>your <em>budget,</em><br>not the brochure.</h1>
+        <p class="lede">Tell FeeFit what you can actually spend each month. It finds real coaching centres near you, ranks them by distance, and shows — honestly — what fits.</p>
+        <div class="hero-actions">
+          <a class="btn-primary" href="studio.html">Open the Studio →</a>
+          <a class="btn-ghost" href="#how">How it works</a>
+        </div>
+        <p class="hero-note">No account. No invented fees. Locations from OpenStreetMap, fees from you.</p>
+      </div>
+
+      <div class="ticket" aria-labelledby="ticket-title">
+        <div class="ticket-head">
+          <span class="mono">Budget ticket</span>
+          <span class="mono" id="ticket-place-label">Try it</span>
+        </div>
+        <h2 id="ticket-title" class="ticket-title">What can your month hold?</h2>
+        <label class="ticket-label" for="ticket-money">Money I get each month</label>
+        <div class="ticket-amount">₹<input id="ticket-money" type="number" min="500" max="100000" step="250" value="6000" inputmode="numeric" aria-describedby="ticket-money-help"></div>
+        <input id="ticket-slider" type="range" min="500" max="30000" step="250" value="6000" aria-label="Monthly money slider">
+        <p id="ticket-money-help" class="ticket-help">Pocket money, part-time income, a parent&#8217;s fixed amount — whatever really arrives.</p>
+        <div class="ticket-rows">
+          <div><span>Coaching cap <small>55%</small></span><strong id="ticket-coaching">₹3,300</strong></div>
+          <div><span>Travel <small>12%</small></span><strong id="ticket-travel">₹720</strong></div>
+          <div><span>Books &amp; material <small>13%</small></span><strong id="ticket-books">₹780</strong></div>
+          <div><span>Buffer you keep <small>20%</small></span><strong id="ticket-buffer">₹1,200</strong></div>
+        </div>
+        <p class="ticket-foot">A starting split, not a rule. In the Studio this coaching cap becomes your filter: within, over, or not yet priced.</p>
+      </div>
+    </section>
+
+    <!-- 02 HOW -->
+    <section id="how" class="section" aria-labelledby="how-title">
+      <p class="eyebrow"><span class="eyebrow-rule"></span> 02 · How it works</p>
+      <h2 id="how-title">Three honest steps.</h2>
+      <div class="steps">
+        <article>
+          <span class="step-num">01</span>
+          <h3>Set the real number</h3>
+          <p>Your monthly coaching budget — the amount that exists, not the amount you wish for. Change it any time; every verdict updates instantly.</p>
+        </article>
+        <article>
+          <span class="step-num">02</span>
+          <h3>See centres that exist</h3>
+          <p>Real coaching centres and academies mapped on OpenStreetMap near your place, with computed distance, and phone/website where the map has them.</p>
+        </article>
+        <article>
+          <span class="step-num">03</span>
+          <h3>Price it yourself, plan with AI</h3>
+          <p>Add the fee you actually found — board, receipt, enquiry. FeeFit compares it to your budget, totals your shortlist with travel, and its AI coach answers questions using only those numbers — never invented ones.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- 03 HONEST -->
+    <section id="honest" class="section" aria-labelledby="honest-title">
+      <p class="eyebrow"><span class="eyebrow-rule"></span> 03 · Honest data</p>
+      <h2 id="honest-title">What is real. What is yours.</h2>
+      <div class="honest-grid">
+        <article class="honest-card is-real">
+          <h3>Real, and checkable</h3>
+          <ul>
+            <li>Centre names and locations from OpenStreetMap contributors (ODbL)</li>
+            <li>Distances computed from your place to each centre</li>
+            <li>Phone numbers and websites only where the map lists them</li>
+            <li>Demo snapshots for Mumbai, Delhi and Bengaluru, saved offline</li>
+          </ul>
+        </article>
+        <article class="honest-card">
+          <h3>Never invented</h3>
+          <ul>
+            <li>Fees — OSM almost never carries them, so FeeFit never guesses one. Fees are the ones you enter.</li>
+            <li>Ratings, results and &#8220;best centre&#8221; claims — none, anywhere.</li>
+            <li>The AI coach&#8217;s knowledge: it sees only the numbers on your page (budget, your fees, computed distances). It is instructed never to invent a fee or a centre, and its words are labelled AI.</li>
+            <li>Travel cost is an estimate with editable assumptions, labelled as one.</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <!-- 04 STUDIO TEASER -->
+    <section class="section" aria-labelledby="studio-title">
+      <p class="eyebrow"><span class="eyebrow-rule"></span> 04 · The Studio</p>
+      <h2 id="studio-title">Two boxes. Nothing else to learn.</h2>
+      <p class="section-lede">Left box: your place and your budget. Right box: a map and the centres ranked inside it. Shortlist what fits, see the month&#8217;s total, done.</p>
+      <div class="frame-preview" aria-hidden="true">
+        <div class="frame-box frame-left">
+          <span class="mono">Your side</span>
+          <div class="fake-field"><span>Place</span><strong>Andheri, Mumbai</strong></div>
+          <div class="fake-field"><span>Monthly coaching budget</span><strong>₹3,300</strong></div>
+          <div class="fake-field"><span>Within</span><strong>5 km</strong></div>
+          <div class="fake-bar"><i style="width:55%"></i></div>
+          <p>of your month left for travel, books and buffer</p>
+        </div>
+        <div class="frame-box frame-right">
+          <span class="mono">Centres near you</span>
+          <div class="fake-row"><span>1.2 km · fee added</span><strong class="ok">Within budget</strong></div>
+          <div class="fake-row"><span>2.4 km · fee not added</span><strong>Ask the centre</strong></div>
+          <div class="fake-row"><span>3.1 km · fee added</span><strong class="over">₹700 over</strong></div>
+          <p>Every fee shown is one a student typed in. Nothing else pretends to know the price.</p>
+        </div>
+      </div>
+      <p><a class="btn-primary" href="studio.html">Try the Studio →</a></p>
+    </section>
+
+    <!-- 05 FAQ -->
+    <section id="faq" class="section" aria-labelledby="faq-title">
+      <p class="eyebrow"><span class="eyebrow-rule"></span> 05 · Questions</p>
+      <h2 id="faq-title">Asked straight, answered straight.</h2>
+      <div class="faq-list">
+        <details>
+          <summary>Where do the fees come from?</summary>
+          <p>From you. FeeFit has no fee database and invents none. When you enquire at a centre — board, receipt, phone call — you type that month&#8217;s fee once, labelled as yours, and every centre you priced is compared with your budget.</p>
+        </details>
+        <details>
+          <summary>Are the centres real?</summary>
+          <p>Yes. Names, positions, and any phone/website come from OpenStreetMap contributors, fetched live via the Overpass API. Distances are computed from the place you searched. If the map is incomplete in your area, FeeFit says so instead of filling gaps.</p>
+        </details>
+        <details>
+          <summary>Which cities work offline?</summary>
+          <p>Mumbai, Delhi and Bengaluru snapshots are bundled with the site, so demos there work without internet. Everywhere else needs a connection for the live map search; if the map service is busy, FeeFit shows a retry instead of a blank screen.</p>
+        </details>
+        <details>
+          <summary>Where does AI fit in?</summary>
+          <p>The Studio&#8217;s AI Coach summarises your results and answers questions about affordability and your plan — using only the budget, fees and distances already on the page, which you can inspect before asking. It sends those numbers (and nothing else) to a free AI service only when you press Ask. If AI is unreachable, FeeFit answers from its own calculations and labels them as such.</p>
+        </details>
+        <details>
+          <summary>Do I need an account?</summary>
+          <p>No. Shortlists, fees and your budget stay in your own browser storage. Nothing is uploaded, tracked or sold.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="closing" aria-labelledby="closing-title">
+      <h2 id="closing-title">Your money has a month.<br><em>Spend it on purpose.</em></h2>
+      <p><a class="btn-primary" href="studio.html">Open the Studio →</a></p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <span class="brand-mark small" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><rect x="3" y="10" width="26" height="12" rx="3" stroke="currentColor" stroke-width="1.6"/><circle cx="16" cy="16" r="3" fill="currentColor"/></svg></span>
+        <div><strong>FeeFit</strong><p>Coaching that fits your budget — and your bus route.</p></div>
+      </div>
+      <div class="footer-meta">
+        <span>ATLAS Hackathon 2026 · EC1</span>
+        <span>Locations · OpenStreetMap (ODbL)</span>
+        <a href="AI_LOG.md">AI assistance disclosed</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

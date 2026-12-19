@@ -1,0 +1,815 @@
+'use strict';
+(function () {
+  var GEOCODING_URL = 'https://geocoding-api.open-meteo.com/v1/search';
+  var OVERPASS_URLS = [
+    'https://overpass-api.de/api/interpreter',
+    'https://overpass.kumi.systems/api/interpreter',
+    'https://overpass.nchc.org.tw/api/interpreter',
+    'https://overpass.osm.ch/api/interpreter'
+  ];
+  var LS_FEES = 'feefit_fees_v1', LS_SHORTLIST = 'feefit_shortlist_v1',
+      LS_BUDGET = 'feefit_budget_v1', LS_CACHE = 'feefit_cache_v1', LS_PLAN = 'feefit_plan_v1',
+      LS_AI = 'feefit_ai_v1';
+
+  function $(id) { return document.getElementById(id); }
+  function isNum(v) { return typeof v === 'number' && isFinite(v); }
+  function fmtINR(v) { return '₹' + Math.round(v).toLocaleString('en-IN'); }
+  function fmtKm(v) { return v < 1 ? Math.round(v * 1000) + ' m' : v.toFixed(1) + ' km'; }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function haversineKm(aLat, aLon, bLat, bLon) {
+    var R = 6371, d = Math.PI / 180;
+    var h = Math.sin((bLat - aLat) * d / 2) * Math.sin((bLat - aLat) * d / 2) +
+      Math.cos(aLat * d) * Math.cos(bLat * d) * Math.sin((bLon - aLon) * d / 2) * Math.sin((bLon - aLon) * d / 2);
+    return 2 * R * Math.asin(Math.sqrt(h));
+  }
+  function loadJSON(key, fb) { try { var v = JSON.parse(localStorage.getItem(key)); return v === null || v === undefined ? fb : v; } catch (e) { return fb; } }
+  function saveJSON(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } }
+
+  /* ---------- state ---------- */
+  var fees = loadJSON(LS_FEES, {});                 // centreId -> monthly fee (student-entered)
+  var shortlist = loadJSON(LS_SHORTLIST, []);       // [centre snapshots]
+  var planOpts = Object.assign({ trips: 12, perKm: 8, goal: 0 }, loadJSON(LS_PLAN, {}));
+  var cache = loadJSON(LS_CACHE, {});               // cacheKey -> {place, centres, at, source}
+  var state = {
+    place: null,            // {id?, name, lat, lon}
+    centres: [],            // current results (with distanceKm from place)
+    budget: parseFloat(loadJSON(LS_BUDGET, 3300)) || 0,
+    radiusKm: 5, sort: 'distance', source: ''
+  };
+  var EXCLUDE_AMENITY = ['college', 'university', 'hospital', 'clinic', 'kindergarten', 'community_centre', 'library'];
+  var EXCLUDE_SHOP = ['supermarket', 'beauty', 'computer', 'clothes', 'convenience', 'kiosk'];
+  var KEEP_AMENITY = ['coaching', 'tutoring', 'language_school', 'training', 'school'];
+  var NAME_RE = /coaching|tuition|classes|academy|institute|pathshala/i;
+
+  function cleanCentre(el, pLat, pLon) {
+    var t = el.tags || {};
+    var name = (t.name || '').trim();
+    if (!name) return null;
+    if (EXCLUDE_AMENITY.indexOf(t.amenity) > -1 || EXCLUDE_SHOP.indexOf(t.shop) > -1) return null;
+    if (KEEP_AMENITY.indexOf(t.amenity) === -1 && !NAME_RE.test(name)) return null;
+    var lat = el.type === 'way' ? (el.center && el.center.lat) : el.lat;
+    var lon = el.type === 'way' ? (el.center && el.center.lon) : el.lon;
+    if (!isNum(lat) || !isNum(lon)) return null;
+    var addr = [t['addr:suburb'], t['addr:street'], t.address].filter(Boolean).join(', ');
+    return {
+      id: el.type + '/' + el.id, name: name, lat: lat, lon: lon,
+      distanceKm: Math.round(haversineKm(pLat, pLon, lat, lon) * 10) / 10,
+      amenity: t.amenity || t.shop || '',
+      phone: t.phone || t['contact:phone'] || '',
+      website: t.website || t['contact:website'] || '',
+      address: addr
+    };
+  }
+  function dedupeSort(list) {
+    var seen = {}, out = [];
+    list.forEach(function (c) {
+      var k = c.name.toLowerCase() + '@' + c.lat.toFixed(3) + ',' + c.lon.toFixed(3);
+      if (!seen[k]) { seen[k] = 1; out.push(c); }
+    });
+    return out;
+  }
+
+  /* ---------- router ---------- */
+  function showView(v) {
+    document.querySelectorAll('.studio-tab').forEach(function (t) {
+      var on = t.getAttribute('data-view') === v;
+      t.classList.toggle('is-active', on);
+      t.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    ['dashboard', 'plan', 'coach', 'method'].forEach(function (name) {
+      var p = document.querySelector('[data-view-panel="' + name + '"]');
+      if (p) p.hidden = name !== v;
+    });
+    if (v === 'plan') renderPlan();
+    if (v === 'coach') renderCoachContext();
+  }
+  document.querySelectorAll('.studio-tab').forEach(function (t) {
+    t.addEventListener('click', function () { location.hash = t.getAttribute('data-view'); });
+  });
+  document.querySelectorAll('[data-goto]').forEach(function (b) {
+    b.addEventListener('click', function () { location.hash = b.getAttribute('data-goto'); });
+  });
+  function route() {
+    var h = (location.hash || '#dashboard').replace('#', '');
+    showView(['dashboard', 'plan', 'coach', 'method'].indexOf(h) > -1 ? h : 'dashboard');
+  }
+  window.addEventListener('hashchange', route);
+
+  /* ---------- status / errors ---------- */
+  function setStatus(t) { $('dash-status').textContent = t || ''; }
+  function showError(html) { var b = $('result-error'); b.innerHTML = html; b.hidden = false; }
+  function hideError() { $('result-error').hidden = true; }
+  function updateShortlistPill() {
+    $('shortlist-pill').textContent = shortlist.length + (shortlist.length === 1 ? ' shortlisted' : ' shortlisted');
+  }
+
+  /* ---------- map ---------- */
+  function updateMap(place, radiusKm) {
+    var iframe = $('result-map'), fb = $('map-fallback');
+    if (!place) { iframe.removeAttribute('src'); return; }
+    var dLat = radiusKm / 111, dLon = radiusKm / (111 * Math.max(Math.cos(place.lat * Math.PI / 180), 0.2));
+    var bbox = [place.lon - dLon, place.lat - dLat, place.lon + dLon, place.lat + dLat]
+      .map(function (v) { return v.toFixed(5); }).join('%2C');
+    fb.hidden = true; iframe.style.display = '';
+    iframe.onerror = function () { iframe.style.display = 'none'; fb.hidden = false; };
+    iframe.src = 'https://www.openstreetmap.org/export/embed.html?bbox=' + bbox + '&layer=mapnik&marker=' + place.lat + '%2C' + place.lon;
+  }
+
+  /* ---------- results rendering ---------- */
+  function verdictFor(centre) {
+    var fee = fees[centre.id];
+    if (!isNum(fee)) return { cls: '', text: 'Fee not added yet' };
+    if (fee <= state.budget) return { cls: 'is-within', text: 'Within budget' };
+    return { cls: 'is-over', text: fmtINR(fee - state.budget) + ' over' };
+  }
+  function sortedCentres() {
+    var list = state.centres.slice();
+    if (state.sort === 'fee') {
+      list.sort(function (a, b) {
+        var fa = isNum(fees[a.id]) ? fees[a.id] : Infinity;
+        var fb = isNum(fees[b.id]) ? fees[b.id] : Infinity;
+        return fa - fb || a.distanceKm - b.distanceKm;
+      });
+    } else if (state.sort === 'contact') {
+      list.sort(function (a, b) {
+        var ca = (a.phone || a.website) ? 0 : 1, cb = (b.phone || b.website) ? 0 : 1;
+        return ca - cb || a.distanceKm - b.distanceKm;
+      });
+    } else {
+      list.sort(function (a, b) { return a.distanceKm - b.distanceKm; });
+    }
+    return list;
+  }
+  function isShortlisted(id) { return shortlist.some(function (c) { return c.id === id; }); }
+  function renderResults() {
+    var list = $('results-list'), empty = $('results-empty');
+    var centres = sortedCentres();
+    $('result-place-label').textContent = state.place ? state.place.name : '—';
+    if (!state.place) {
+      $('result-count').textContent = 'No place searched yet';
+      $('ai-summary-btn').hidden = true;
+      $('result-source').textContent = '';
+      list.innerHTML = ''; empty.hidden = true;
+      return;
+    }
+    $('result-count').textContent = centres.length
+      ? centres.length + (centres.length === 1 ? ' centre' : ' centres') + ' within ' + state.radiusKm + ' km of ' + state.place.name
+      : 'No mapped centres found';
+    $('result-source').textContent = state.source || '';
+    $('ai-summary-btn').hidden = !centres.length;
+    if (!centres.length) { list.innerHTML = ''; empty.hidden = false; return; }
+    empty.hidden = true;
+    list.innerHTML = centres.map(function (c) {
+      var v = verdictFor(c);
+      var feeVal = isNum(fees[c.id]) ? fees[c.id] : '';
+      var links = [];
+      if (c.phone) links.push('<a href="tel:' + esc(c.phone.replace(/\s/g, '')) + '">Call ' + esc(c.phone) + '</a>');
+      if (c.website) links.push('<a href="' + esc(c.website.indexOf('http') === 0 ? c.website : 'https://' + c.website) + '" target="_blank" rel="noopener noreferrer">Website ↗</a>');
+      links.push('<a href="https://www.google.com/maps/search/?api=1&amp;query=' + c.lat + ',' + c.lon + '" target="_blank" rel="noopener noreferrer">Directions ↗</a>');
+      return '<article class="centre-card" data-centre-id="' + esc(c.id) + '">' +
+        '<div class="centre-top"><div><h3>' + esc(c.name) + '</h3>' +
+        '<p class="centre-meta">' + esc(c.address || c.amenity || 'Coaching centre on OpenStreetMap') + '</p></div>' +
+        '<span class="centre-dist">' + fmtKm(c.distanceKm) + '</span></div>' +
+        '<div class="centre-links">' + links.join('') + '</div>' +
+        '<div class="centre-fee-row">' +
+        '<label class="sr-only" for="fee-' + esc(c.id.replace(/[^a-z0-9]/gi, '')) + '">Monthly fee you found for ' + esc(c.name) + ' in rupees</label>' +
+        '<span class="fee-input-wrap"><span aria-hidden="true">₹</span><input type="number" min="0" step="50" inputmode="numeric" placeholder="Fee / month" value="' + (feeVal === '' ? '' : feeVal) + '" data-fee-input="' + esc(c.id) + '"></span>' +
+        '<span class="verdict ' + v.cls + '" data-verdict>' + esc(v.text) + '</span>' +
+        '<button class="row-btn' + (isShortlisted(c.id) ? ' is-shortlisted' : '') + '" type="button" data-toggle-shortlist="' + esc(c.id) + '">' + (isShortlisted(c.id) ? 'Shortlisted ✓' : 'Shortlist') + '</button>' +
+        '</div>' +
+        '<p class="fee-note">Fee not on the map? Type the fee you were actually quoted. It stays in this browser.</p>' +
+        '</article>';
+    }).join('');
+    list.querySelectorAll('[data-fee-input]').forEach(function (input) {
+      input.addEventListener('change', function () {
+        var id = input.getAttribute('data-fee-input');
+        var v = parseFloat(input.value);
+        if (isNum(v) && v >= 0) fees[id] = Math.round(v); else delete fees[id];
+        saveJSON(LS_FEES, fees);
+        var card = input.closest('.centre-card');
+        var vd = card.querySelector('[data-verdict]');
+        var centre = state.centres.filter(function (c) { return c.id === id; })[0];
+        if (centre && vd) { var nv = verdictFor(centre); vd.className = 'verdict ' + nv.cls; vd.textContent = nv.text; }
+        updateShortlistSnapshots();
+      });
+    });
+    list.querySelectorAll('[data-toggle-shortlist]').forEach(function (btn) {
+      btn.addEventListener('click', function () { toggleShortlist(btn.getAttribute('data-toggle-shortlist')); });
+    });
+  }
+  function toggleShortlist(id) {
+    if (isShortlisted(id)) {
+      shortlist = shortlist.filter(function (c) { return c.id !== id; });
+    } else {
+      var c = state.centres.filter(function (x) { return x.id === id; })[0];
+      if (c) shortlist.push(JSON.parse(JSON.stringify(c)));
+    }
+    saveJSON(LS_SHORTLIST, shortlist);
+    updateShortlistPill();
+    renderResults();
+  }
+  function updateShortlistSnapshots() {
+    // keep saved snapshots' distances fresh if the centre is in current results
+    shortlist = shortlist.map(function (s) {
+      var live = state.centres.filter(function (c) { return c.id === s.id; })[0];
+      return live ? JSON.parse(JSON.stringify(live)) : s;
+    });
+    saveJSON(LS_SHORTLIST, shortlist);
+  }
+
+  /* ---------- place loading: demo, cache, live Overpass ---------- */
+  function applyResults(place, centres, sourceLabel) {
+    state.place = place;
+    state.centres = centres.filter(function (c) { return c.distanceKm <= state.radiusKm; });
+    state.source = sourceLabel;
+    document.querySelectorAll('[data-demo-place]').forEach(function (b) {
+      b.classList.toggle('is-active', place && place.demoId === b.getAttribute('data-demo-place'));
+    });
+    $('place-input').value = place ? place.name : '';
+    updateMap(place, state.radiusKm);
+    hideError();
+    renderResults();
+  }
+  function loadDemoPlace(id) {
+    var demo = window.FEETFIT_DEMO;
+    if (!demo || !demo.cities || !demo.cities[id]) {
+      showError('<p><strong>Offline demo data unavailable.</strong> demo-centres.js was not found. Search a place above for live results.</p>');
+      return;
+    }
+    var city = demo.cities[id];
+    var place = { demoId: id, name: city.name, lat: city.lat, lon: city.lon };
+    var centres = city.centres.map(function (c) {
+      var copy = JSON.parse(JSON.stringify(c));
+      copy.distanceKm = Math.round(haversineKm(city.lat, city.lon, c.lat, c.lon) * 10) / 10;
+      return copy;
+    });
+    setStatus('Showing the saved snapshot for ' + city.name + ' (works offline). ' + centres.length + ' mapped centres within 10 km — your radius filter applies on top.');
+    applyResults(place, centres, 'Saved snapshot · OpenStreetMap ' + fmtDateOf(city.fetchedAt));
+  }
+  function fmtDateOf(iso) {
+    var d = new Date(iso);
+    return isNaN(d) ? '' : '· ' + d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+  function cacheKeyFor(place) { return place.lat.toFixed(3) + ',' + place.lon.toFixed(3) + '@' + state.radiusKm; }
+  function buildOverpassQuery(place) {
+    var r = Math.round(state.radiusKm * 1000);
+    return '[out:json][timeout:45];\n(\n' +
+      'node["amenity"~"coaching|tutoring|language_school|training"](around:' + r + ',' + place.lat + ',' + place.lon + ');\n' +
+      'way["amenity"~"coaching|tutoring|language_school|training"](around:' + r + ',' + place.lat + ',' + place.lon + ');\n' +
+      'node["name"~"[Cc]oaching|[Tt]uition|[Cc]lasses|[Aa]cademy|[Ii]nstitute"](around:' + r + ',' + place.lat + ',' + place.lon + ');\n' +
+      ');\nout center tags 80;';
+  }
+  function overpassFetch(place, urlIndex) {
+    var url = OVERPASS_URLS[Math.min(urlIndex || 0, OVERPASS_URLS.length - 1)];
+    var ctrl = new AbortController();
+    var timer = setTimeout(function () { ctrl.abort(); }, 50000);
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'data=' + encodeURIComponent(buildOverpassQuery(place)),
+      signal: ctrl.signal
+    }).then(function (resp) {
+      clearTimeout(timer);
+      if (resp.status === 502 || resp.status === 504 || resp.status === 429) {
+        if (urlIndex + 1 < OVERPASS_URLS.length) return overpassFetch(place, urlIndex + 1);
+        var e = new Error('busy'); e.busy = true; throw e;
+      }
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      return resp.json();
+    }, function (e) {
+      clearTimeout(timer);
+      if (urlIndex + 1 < OVERPASS_URLS.length) return overpassFetch(place, urlIndex + 1);
+      throw e;
+    });
+  }
+  var NOMINATIM_EXCLUDE = ['sports_centre', 'recreation_ground', 'pitch', 'railway', 'college', 'bridleway', 'stadium', 'station'];
+  function nominatimLiveSearch(place) {
+    // Live fallback source: Nominatim term searches (1 req/s policy).
+    var terms = ['coaching', 'tuition', 'academy', 'classes'];
+    var d = (state.radiusKm / 111) * 1.3;
+    var viewbox = (place.lon - d) + ',' + (place.lat + d) + ',' + (place.lon + d) + ',' + (place.lat - d);
+    var seen = {}, all = [];
+    function oneTerm(i) {
+      if (i >= terms.length) return Promise.resolve(all);
+      var url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=40&addressdetails=1&viewbox=' +
+        encodeURIComponent(viewbox) + '&bounded=1&q=' + encodeURIComponent(terms[i]);
+      return fetch(url, { signal: AbortSignal.timeout ? AbortSignal.timeout(30000) : undefined }).then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      }).then(function (rows) {
+        (rows || []).forEach(function (r) {
+          var nm = (r.display_name || '').split(',')[0].trim();
+          if (!nm || NOMINATIM_EXCLUDE.indexOf(r.type) > -1 || !NAME_RE.test(nm)) return;
+          var lat = parseFloat(r.lat), lon = parseFloat(r.lon);
+          if (!isNum(lat) || !isNum(lon)) return;
+          var dist = Math.round(haversineKm(place.lat, place.lon, lat, lon) * 10) / 10;
+          if (dist > state.radiusKm) return;
+          var k = nm.toLowerCase() + '@' + lat.toFixed(3) + ',' + lon.toFixed(3);
+          if (seen[k]) return; seen[k] = 1;
+          all.push({
+            id: 'nominatim/' + r.osm_type + '/' + r.osm_id, name: nm, lat: lat, lon: lon,
+            distanceKm: dist, amenity: r.type || '', phone: '', website: '',
+            address: (r.address && (r.address.suburb || r.address.neighbourhood)) || ''
+          });
+        });
+        return waitMs(1100).then(function () { return oneTerm(i + 1); });
+      });
+    }
+    return oneTerm(0).then(function (list) {
+      list.sort(function (a, b) { return a.distanceKm - b.distanceKm; });
+      return list.slice(0, 40);
+    });
+  }
+  function waitMs(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function loadLivePlace(place, demoFallbackId) {
+    // Live-first chain: browser cache -> Overpass (mirrors) -> Nominatim live
+    // -> bundled snapshot (only when a demo city matches). Previous results
+    // stay visible until new ones are ready.
+    var key = cacheKeyFor(place);
+    if (cache[key]) {
+      var hit = cache[key];
+      setStatus('Showing centres for ' + place.name + ' from this browser’s cache (saved ' + fmtDateOf(hit.at) + ').');
+      applyResults(hit.place, hit.centres, 'Cached · OpenStreetMap');
+      return;
+    }
+    hideError();
+    setStatus('Live: asking OpenStreetMap for coaching centres near ' + place.name + ' (within ' + state.radiusKm + ' km)…');
+    function finish(centres, sourceLabel) {
+      var cleanPlace = { name: place.name, lat: place.lat, lon: place.lon };
+      cache[key] = { place: cleanPlace, centres: centres, at: new Date().toISOString() };
+      saveJSON(LS_CACHE, cache);
+      if (!centres.length) {
+        setStatus('No coaching centres are mapped within ' + state.radiusKm + ' km of ' + place.name + ' on OpenStreetMap. Try a wider radius or a nearby area — FeeFit will not invent places.');
+      } else {
+        setStatus(centres.length + ' live mapped centres found near ' + place.name + '. Add the fee you were quoted to see budget verdicts.');
+      }
+      applyResults(cleanPlace, centres, sourceLabel);
+    }
+    overpassFetch(place, 0).then(function (json) {
+      var centres = dedupeSort((json.elements || []).map(function (el) { return cleanCentre(el, place.lat, place.lon); }).filter(Boolean))
+        .filter(function (c) { return c.distanceKm <= state.radiusKm; });
+      finish(centres, 'Live · OpenStreetMap (Overpass)');
+    }).catch(function () {
+      setStatus('Map service busy — trying OpenStreetMap search (Nominatim) live…');
+      return nominatimLiveSearch(place).then(function (centres) {
+        finish(centres, 'Live · OpenStreetMap (Nominatim)');
+      }).catch(function () {
+        if (demoFallbackId) {
+          setStatus('Live services unreachable right now — showing the saved snapshot for this demo city instead of a blank screen.');
+          loadDemoPlace(demoFallbackId);
+          return;
+        }
+        showError('<p><strong>Live map services are unreachable right now.</strong> Both OpenStreetMap endpoints failed. Check your connection and search again — demo cities on the left still work offline.</p>');
+        setStatus('');
+      });
+    });
+  }
+
+  /* geocoding */
+  function geocode(q) {
+    var url = GEOCODING_URL + '?name=' + encodeURIComponent(q) + '&count=6&language=en&format=json';
+    var ctrl = new AbortController();
+    var t = setTimeout(function () { ctrl.abort(); }, 30000);
+    return fetch(url, { signal: ctrl.signal }).then(function (r) {
+      clearTimeout(t);
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }, function (e) { clearTimeout(t); throw e; }).then(function (j) {
+      return ((j && j.results) || []).filter(function (r) { return isNum(r.latitude) && isNum(r.longitude); }).slice(0, 6)
+        .map(function (r) { return { name: [r.name, r.admin1].filter(Boolean).join(', '), lat: r.latitude, lon: r.lon, lon2: r.longitude, lonVal: r.longitude, label: [r.name, r.admin1, r.country].filter(Boolean).join(', ') }; })
+        .map(function (r) { return { name: r.name, lat: r.lat, lon: r.lonVal, label: r.label }; });
+    });
+  }
+  var suggBox = $('place-suggestions');
+  function showSuggestions(list) {
+    suggBox.innerHTML = '';
+    if (!list.length) { suggBox.innerHTML = '<div class="suggestion-empty">No place found. Try another spelling or a nearby town.</div>'; }
+    else list.forEach(function (p) {
+      var d = document.createElement('div');
+      d.className = 'suggestion'; d.setAttribute('role', 'option');
+      var a = document.createElement('span'); a.textContent = p.label;
+      var b = document.createElement('small');
+      b.textContent = Math.abs(p.lat).toFixed(2) + '°' + (p.lat >= 0 ? 'N' : 'S') + ', ' + Math.abs(p.lon).toFixed(2) + '°' + (p.lon >= 0 ? 'E' : 'W');
+      d.appendChild(a); d.appendChild(b);
+      d.addEventListener('click', function () { suggBox.hidden = true; loadLivePlace(p); });
+      suggBox.appendChild(d);
+    });
+    suggBox.hidden = false;
+  }
+  var debounce = null, geoCtrl = null;
+  $('place-input').addEventListener('input', function () {
+    clearTimeout(debounce);
+    var q = this.value.trim();
+    if (q.length < 2) { suggBox.hidden = true; return; }
+    debounce = setTimeout(function () {
+      geocode(q).then(function (list) { showSuggestions(list); })
+        .catch(function () { showSuggestions([]); });
+    }, 300);
+  });
+  $('place-input').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); runPlaceSearch(); }
+    if (e.key === 'Escape') suggBox.hidden = true;
+  });
+  function runPlaceSearch() {
+    var q = $('place-input').value.trim();
+    if (q.length < 2) { setStatus('Type at least two letters of a place, or pick a demo city.'); return; }
+    // exact demo city name -> offline snapshot
+    var demo = window.FEETFIT_DEMO;
+    if (demo && demo.cities) {
+      var hit = Object.keys(demo.cities).filter(function (k) { return demo.cities[k].name.toLowerCase() === q.toLowerCase(); })[0];
+      if (hit) { loadDemoPlace(hit); return; }
+    }
+    suggBox.hidden = true;
+    setStatus('Locating “' + q + '”…');
+    geocode(q).then(function (list) {
+      if (!list.length) { setStatus('No place found for “' + q + '”. Try another spelling or a nearby town.'); return; }
+      if (list.length === 1) loadLivePlace(list[0]);
+      else { setStatus('Pick the right place:'); showSuggestions(list); }
+    }).catch(function () {
+      setStatus('Live search unavailable right now. Check your connection, or use a demo city (works offline).');
+    });
+  }
+  $('place-search-btn').addEventListener('click', runPlaceSearch);
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest || (!e.target.closest('#place-input') && !e.target.closest('#place-suggestions'))) suggBox.hidden = true;
+  });
+  document.querySelectorAll('[data-demo-place]').forEach(function (b) {
+    b.addEventListener('click', function () { hideError(); loadDemoPlace(b.getAttribute('data-demo-place')); });
+  });
+  $('locate-btn').addEventListener('click', function () {
+    var msg = $('locate-msg');
+    if (!navigator.geolocation) { msg.textContent = 'Location is not available in this browser.'; return; }
+    msg.textContent = 'Finding your location…';
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      msg.textContent = '';
+      loadLivePlace({ name: 'Your location', lat: pos.coords.latitude, lon: pos.coords.longitude });
+    }, function () {
+      msg.textContent = 'Location unavailable or denied. Search for a place instead.';
+    }, { timeout: 15000 });
+  });
+
+  /* left-box controls */
+  function syncBudgetInputs(from) {
+    if (from !== 'input') $('budget-input').value = state.budget;
+    if (from !== 'slider') $('budget-slider').value = Math.min(state.budget, 20000);
+  }
+  function onBudgetChange(from) {
+    var v = parseFloat(from === 'slider' ? $('budget-slider').value : $('budget-input').value);
+    state.budget = isNum(v) && v >= 0 ? Math.round(v) : 0;
+    saveJSON(LS_BUDGET, state.budget);
+    syncBudgetInputs(from);
+    renderResults();
+  }
+  $('budget-input').addEventListener('change', function () { onBudgetChange('input'); });
+  $('budget-slider').addEventListener('input', function () { onBudgetChange('slider'); });
+  $('radius-select').addEventListener('change', function () {
+    state.radiusKm = parseFloat(this.value) || 5;
+    if (state.place) {
+      // re-filter from whatever we have: demo centres were fetched within 10 km;
+      // live results are cached per radius, so refetch live places beyond cache.
+      var demo = window.FEETFIT_DEMO;
+      if (state.place.demoId && demo && demo.cities[state.place.demoId]) {
+        var city = demo.cities[state.place.demoId];
+        var centres = city.centres.map(function (c) {
+          var copy = JSON.parse(JSON.stringify(c));
+          copy.distanceKm = Math.round(haversineKm(city.lat, city.lon, c.lat, c.lon) * 10) / 10;
+          return copy;
+        });
+        applyResults(state.place, centres, 'Saved snapshot · OpenStreetMap ' + fmtDateOf(city.fetchedAt));
+      } else {
+        loadLivePlace(state.place);
+      }
+    }
+  });
+  $('sort-select').addEventListener('change', function () { state.sort = this.value; renderResults(); });
+
+  /* ---------- plan view ---------- */
+  function travelEstimate(c) {
+    return 2 * (c.distanceKm || 0) * (planOpts.trips || 0) * (planOpts.perKm || 0);
+  }
+  function renderPlan() {
+    updateShortlistPill();
+    var listEl = $('plan-list');
+    if (!shortlist.length) {
+      listEl.innerHTML = '<div class="empty-state">Nothing shortlisted yet.<br>On the Dashboard, tap <strong>Shortlist</strong> on centres worth considering — they collect here with your fees.</div>';
+    } else {
+      listEl.innerHTML = shortlist.map(function (c) {
+        var fee = fees[c.id];
+        return '<article class="plan-item"><div class="centre-top"><div><h3>' + esc(c.name) + '</h3>' +
+          '<p class="centre-meta">' + fmtKm(c.distanceKm) + ' away' + (c.address ? ' · ' + esc(c.address) : '') + '</p></div>' +
+          '<span class="centre-dist">' + (isNum(fee) ? fmtINR(fee) + '<small style="font-size:.75rem;color:var(--muted)"> /mo</small>' : '<span style="font-size:.9rem;color:var(--muted)">fee not added</span>') + '</span></div>' +
+          '<div class="centre-links">' +
+          (isNum(fee) ? '<span>Travel est. ' + fmtINR(travelEstimate(c)) + '/mo</span>' : '<span>Add its fee on the Dashboard to count it here.</span>') +
+          ' <button class="row-btn" type="button" data-remove-shortlist="' + esc(c.id) + '">Remove</button></div></article>';
+      }).join('');
+      listEl.querySelectorAll('[data-remove-shortlist]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var id = b.getAttribute('data-remove-shortlist');
+          shortlist = shortlist.filter(function (c) { return c.id !== id; });
+          saveJSON(LS_SHORTLIST, shortlist);
+          updateShortlistPill(); renderPlan(); renderResults();
+        });
+      });
+    }
+    var feesTotal = shortlist.reduce(function (s, c) { return s + (isNum(fees[c.id]) ? fees[c.id] : 0); }, 0);
+    var travelTotal = shortlist.reduce(function (s, c) { return s + travelEstimate(c); }, 0);
+    var grand = feesTotal + travelTotal;
+    $('plan-fees').textContent = fmtINR(feesTotal);
+    $('plan-travel').textContent = fmtINR(travelTotal);
+    $('plan-total').textContent = fmtINR(grand);
+    $('plan-budget').textContent = fmtINR(state.budget);
+    var verdict = $('plan-verdict');
+    if (!shortlist.length) verdict.textContent = '—';
+    else if (grand <= state.budget) { verdict.textContent = fmtINR(state.budget - grand) + ' under'; verdict.style.color = 'var(--green)'; }
+    else { verdict.textContent = fmtINR(grand - state.budget) + ' over'; verdict.style.color = 'var(--red)'; }
+    // goal
+    var leftover = state.budget - grand;
+    var goalEl = $('plan-goal');
+    if (!planOpts.goal || planOpts.goal <= 0) goalEl.textContent = '';
+    else if (leftover <= 0) goalEl.textContent = 'This plan is over budget, so there is nothing left to save toward ₹' + fmtInt(planOpts.goal) + ' yet. Trim a centre or travel first — then the goal gets a monthly amount.';
+    else {
+      var months = Math.ceil(planOpts.goal / leftover);
+      goalEl.textContent = 'Saving ' + fmtINR(leftover) + '/month reaches ₹' + fmtInt(planOpts.goal) + ' in about ' + months + (months === 1 ? ' month.' : ' months.');
+    }
+  }
+  function fmtInt(v) { return Math.round(v).toLocaleString('en-IN'); }
+  $('trips-input').value = planOpts.trips;
+  $('perkm-input').value = planOpts.perKm;
+  $('goal-input').value = planOpts.goal || '';
+  ['trips-input', 'perkm-input', 'goal-input'].forEach(function (id) {
+    $(id).addEventListener('change', function () {
+      planOpts.trips = Math.max(0, parseFloat($('trips-input').value) || 0);
+      planOpts.perKm = Math.max(0, parseFloat($('perkm-input').value) || 0);
+      planOpts.goal = Math.max(0, parseFloat($('goal-input').value) || 0);
+      saveJSON(LS_PLAN, planOpts);
+      renderPlan();
+    });
+  });
+  $('clear-all').addEventListener('click', function () {
+    fees = {}; shortlist = []; cache = {};
+    saveJSON(LS_FEES, fees); saveJSON(LS_SHORTLIST, shortlist); saveJSON(LS_CACHE, cache);
+    updateShortlistPill(); renderPlan(); renderResults();
+    setStatus('Shortlist, fees and cached results deleted from this browser.');
+  });
+
+  /* ---------- AI coach (optional, user-triggered, numbers-only context) ---------- */
+  var AI_URL = 'https://text.pollinations.ai/';
+  function planContextText() {
+    var lines = [];
+    lines.push('Student monthly coaching budget: ' + fmtINR(state.budget));
+    lines.push('Assumptions: ' + planOpts.trips + ' class days/month, travel estimate ' + fmtINR(planOpts.perKm) + ' per km one-way (round trip counted).');
+    if (planOpts.goal > 0) lines.push('Savings goal: ' + fmtINR(planOpts.goal));
+    if (!shortlist.length) { lines.push('Shortlist: empty.'); return lines.join('\n'); }
+    lines.push('Shortlisted centres:');
+    shortlist.forEach(function (c) {
+      lines.push('- ' + c.name + ': ' + fmtKm(c.distanceKm) + ' away, fee ' + (isNum(fees[c.id]) ? fmtINR(fees[c.id]) + '/month (student-entered)' : 'not added yet') + ', travel estimate ' + fmtINR(travelEstimate(c)) + '/month');
+    });
+    var ft = shortlist.reduce(function (s, c) { return s + (isNum(fees[c.id]) ? fees[c.id] : 0); }, 0);
+    var tt = shortlist.reduce(function (s, c) { return s + travelEstimate(c); }, 0);
+    lines.push('Totals: fees ' + fmtINR(ft) + ', travel ' + fmtINR(tt) + ', month total ' + fmtINR(ft + tt) + '.');
+    return lines.join('\n');
+  }
+  function deterministicAnswer(q) {
+    var lower = (q || '').toLowerCase();
+    var ft = shortlist.reduce(function (s, c) { return s + (isNum(fees[c.id]) ? fees[c.id] : 0); }, 0);
+    var tt = shortlist.reduce(function (s, c) { return s + travelEstimate(c); }, 0);
+    var grand = ft + tt;
+    if (!shortlist.length) return 'Your shortlist is empty, so there is nothing to total yet. On the Dashboard, shortlist a centre and add the fee you were quoted — then ask me again and I will run the exact numbers.';
+    if (lower.indexOf('afford') > -1 || lower.indexOf('over') > -1 || lower.indexOf('cut') > -1) {
+      if (grand <= state.budget) return 'Yes — on your numbers. Fees ' + fmtINR(ft) + ' + travel ' + fmtINR(tt) + ' = ' + fmtINR(grand) + ', which is ' + fmtINR(state.budget - grand) + ' under your ' + fmtINR(state.budget) + ' budget. Centres without a fee added are not counted, so add any missing fee to be sure.';
+      return 'Not quite. Fees ' + fmtINR(ft) + ' + travel ' + fmtINR(tt) + ' = ' + fmtINR(grand) + ', which is ' + fmtINR(grand - state.budget) + ' over your ' + fmtINR(state.budget) + ' budget. First cut to look at: the centre whose fee + travel is highest, or reduce class-days travel cost if your timetable allows. Add fees for any unpriced centre before deciding finally.';
+    }
+    if (lower.indexOf('cheapest') > -1 || lower.indexOf('cost') > -1) {
+      var priced = shortlist.filter(function (c) { return isNum(fees[c.id]); });
+      if (!priced.length) return 'No shortlisted centre has a fee added yet, so I cannot rank cost honestly. Add the fee you were quoted for each centre and I will compare fee + travel together.';
+      priced.sort(function (a, b) { return (fees[a.id] + travelEstimate(a)) - (fees[b.id] + travelEstimate(b)); });
+      var best = priced[0];
+      return 'Cheapest overall is ' + best.name + ': fee ' + fmtINR(fees[best.id]) + ' + travel ' + fmtINR(travelEstimate(best)) + ' = ' + fmtINR(fees[best.id] + travelEstimate(best)) + '/month. Distance matters: a slightly higher fee closer home can win once travel is counted.';
+    }
+    if (lower.indexOf('goal') > -1 || lower.indexOf('save') > -1 || lower.indexOf('faster') > -1) {
+      if (!planOpts.goal) return 'You have no savings goal set yet. Type one in the box above (for example an admission fee) and I will compute months-to-goal from what is actually left after fees and travel.';
+      var left = state.budget - grand;
+      if (left <= 0) return 'Your goal is ' + fmtINR(planOpts.goal) + ', but this plan is already ' + fmtINR(-left) + ' over budget, so there is no leftover to save with yet. Bring the month total under ' + fmtINR(state.budget) + ' first; then every rupee left over shortens the goal month by month.';
+      return 'With ' + fmtINR(left) + '/month left after fees and travel, a ' + fmtINR(planOpts.goal) + ' goal takes about ' + Math.ceil(planOpts.goal / left) + ' months. Faster options, in order: pick a nearer centre (cuts travel every month), or raise the budget only if the money is real — never on paper.';
+    }
+    if (lower.indexOf('near') > -1 || lower.indexOf('distance') > -1 || lower.indexOf('closest') > -1) {
+      var near = shortlist.slice().sort(function (a, b) { return a.distanceKm - b.distanceKm; })[0];
+      return 'The closest shortlisted centre is ' + near.name + ' at ' + fmtKm(near.distanceKm) + '. Straight-line distance only — check the map for your actual route.';
+    }
+    return 'On your numbers: budget ' + fmtINR(state.budget) + ', fees ' + fmtINR(ft) + ', travel estimate ' + fmtINR(tt) + ', month total ' + fmtINR(grand) + '. ' +
+      (grand <= state.budget ? 'That fits your budget with ' + fmtINR(state.budget - grand) + ' left.' : 'That is ' + fmtINR(grand - state.budget) + ' over your budget.') +
+      ' Remember: centres without a fee you added are not counted in these totals.';
+  }
+  function showAiAnswer(text, sourceLabel) {
+    var box = $('ai-answer');
+    box.hidden = false;
+    box.textContent = '';
+    var p = document.createElement('span'); p.textContent = text;
+    var s = document.createElement('span'); s.className = 'ai-source'; s.textContent = sourceLabel;
+    box.appendChild(p); box.appendChild(s);
+  }
+  function askAI(question) {
+    var q = (question || '').trim();
+    if (!q) { setStatus('Type a question for the AI coach, or tap a suggestion.'); return; }
+    var btn = $('ai-ask-btn');
+    btn.disabled = true; btn.textContent = 'Thinking…';
+    showAiAnswer('Thinking using only the numbers on this page…', 'FeeFit calculations');
+    var prompt = 'You are FeeFit, a calm student budget coach. Use ONLY these student-provided numbers. ' +
+      'Never invent fees, centres, ratings, discounts or results. If a fee is not listed, say it is not added yet. ' +
+      'Answer in plain simple English, at most 90 words, concrete numbers, no hype.\n\nDATA:\n' + planContextText() + '\n\nQUESTION: ' + q;
+    callAI(prompt).then(function (text) {
+      btn.disabled = false; btn.textContent = 'Ask AI';
+      showAiAnswer(text, 'AI reply · check the numbers above · fees are yours');
+    }).catch(function () {
+      btn.disabled = false; btn.textContent = 'Ask AI';
+      showAiAnswer(deterministicAnswer(q), 'AI unreachable — answered by FeeFit calculations');
+    });
+  }
+  document.querySelectorAll('[data-ai-question]').forEach(function (b) {
+    b.addEventListener('click', function () { $('ai-question').value = b.getAttribute('data-ai-question'); askAI(b.getAttribute('data-ai-question')); });
+  });
+  $('ai-ask-btn').addEventListener('click', function () { askAI($('ai-question').value); });
+  $('ai-question').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); askAI(this.value); } });
+
+  /* ---------- AI Coach workspace + results summary ---------- */
+  function resultsContextText() {
+    var lines = [];
+    lines.push('Place searched: ' + (state.place ? state.place.name : 'none yet') + ' · radius ' + state.radiusKm + ' km · budget ' + fmtINR(state.budget));
+    if (state.place && state.centres.length) {
+      lines.push('Mapped centres (nearest first, up to 8):');
+      sortedCentres().slice(0, 8).forEach(function (c) {
+        lines.push('- ' + c.name + ': ' + fmtKm(c.distanceKm) + ', fee ' + (isNum(fees[c.id]) ? fmtINR(fees[c.id]) + '/month (student-entered)' : 'not added yet') + ', contact ' + ((c.phone || c.website) ? 'available on map listing' : 'not on map listing'));
+      });
+    } else lines.push('Mapped centres: none loaded yet.');
+    return lines.join('\n');
+  }
+  function fullCoachContext() {
+    return '=== CURRENT RESULTS ===\n' + resultsContextText() + '\n\n=== MY PLAN ===\n' + planContextText();
+  }
+  var aiSettings = Object.assign({ preset: 'pollinations', endpoint: '', model: '', key: '' }, loadJSON(LS_AI, {}));
+  function trimAI(t) {
+    t = (t || '').trim();
+    if (!t) throw new Error('empty');
+    return t.length > 1400 ? t.slice(0, 1400) + '…' : t;
+  }
+  function pollinationsCall(prompt) {
+    var ctrl = new AbortController();
+    var timer = setTimeout(function () { ctrl.abort(); }, 25000);
+    return fetch(AI_URL + encodeURIComponent(prompt), { signal: ctrl.signal }).then(function (r) {
+      clearTimeout(timer);
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.text();
+    }, function (e) { clearTimeout(timer); throw e; }).then(trimAI);
+  }
+  function callAI(prompt) {
+    // Bring-your-own-key path (OpenAI-compatible). Key lives only in this
+    // browser's localStorage; never in project files.
+    if (aiSettings.key && aiSettings.endpoint) {
+      var base = aiSettings.endpoint.replace(/\/+$/, '');
+      var ctrl = new AbortController();
+      var timer = setTimeout(function () { ctrl.abort(); }, 25000);
+      return fetch(base + '/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + aiSettings.key },
+        body: JSON.stringify({ model: aiSettings.model || 'gpt-4o-mini', messages: [{ role: 'user', content: prompt }] }),
+        signal: ctrl.signal
+      }).then(function (r) {
+        clearTimeout(timer);
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      }, function (e) { clearTimeout(timer); throw e; }).then(function (j) {
+        var t = j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
+        return trimAI(t);
+      }).catch(function () { return pollinationsCall(prompt); });
+    }
+    return pollinationsCall(prompt);
+  }
+  function saveAiSettings() {
+    aiSettings.preset = $('ai-preset').value;
+    aiSettings.endpoint = $('ai-endpoint').value.trim();
+    aiSettings.model = $('ai-model').value.trim();
+    aiSettings.key = $('ai-key').value.trim();
+    saveJSON(LS_AI, aiSettings);
+    var st = $('ai-provider-status');
+    st.textContent = aiSettings.key && aiSettings.endpoint ? 'Saved — AI Coach will use your provider.' : 'Saved — using free default AI for now.';
+    setTimeout(function () { st.textContent = ''; }, 2500);
+  }
+  $('ai-preset').addEventListener('change', function () {
+    var presets = {
+      tokenharbor: { endpoint: 'https://tokenharbor.ai/v1', model: 'deepseek-v4.1-flash:free' },
+      tokenrouter: { endpoint: 'https://api.tokenrouter.com/v1', model: 'z-ai/glm-5.3-free' },
+      openrouter: { endpoint: 'https://openrouter.ai/api/v1', model: '' },
+      groq: { endpoint: 'https://api.groq.com/openai/v1', model: '' }
+    };
+    if (presets[this.value]) {
+      $('ai-endpoint').value = presets[this.value].endpoint;
+      if (presets[this.value].model) $('ai-model').value = presets[this.value].model;
+    }
+    if (this.value === 'pollinations') { $('ai-endpoint').value = ''; $('ai-key').value = ''; }
+    saveAiSettings();
+  });
+  ['ai-endpoint', 'ai-model', 'ai-key'].forEach(function (id) {
+    $(id).addEventListener('change', saveAiSettings);
+  });
+  var AI_RULES = 'You are FeeFit AI, a calm student budget coach. Rules: use ONLY the numbers provided; never invent fees, centres, ratings, discounts, results or deadlines; if a fee is not listed say it is not added yet; plain simple English; at most 110 words unless a plan needs slightly more; concrete next step at the end. ';
+  function deterministicSummary() {
+    var cs = sortedCentres();
+    if (!cs.length) return 'No centres are loaded yet, so there is nothing honest to summarise. Search a place on the left (demo cities work offline) and try again.';
+    var nearest = cs[0];
+    var withContact = cs.filter(function (c) { return c.phone || c.website; });
+    var pricedWithin = cs.filter(function (c) { return isNum(fees[c.id]) && fees[c.id] <= state.budget; });
+    var pricedOver = cs.filter(function (c) { return isNum(fees[c.id]) && fees[c.id] > state.budget; });
+    var unpriced = cs.filter(function (c) { return !isNum(fees[c.id]); });
+    var out = 'Nearest is ' + nearest.name + ' at ' + fmtKm(nearest.distanceKm) + '. ';
+    if (pricedWithin.length) out += pricedWithin.length + ' centre(s) you priced fit your ' + fmtINR(state.budget) + ' budget. ';
+    if (pricedOver.length) out += pricedOver.length + ' priced centre(s) are over your budget — check the red chips. ';
+    if (withContact.length) out += withContact.length + ' centre(s) list phone/website on the map, so you can enquire for a real fee. ';
+    if (unpriced.length) out += unpriced.length + ' centre(s) still need a fee from you before any verdict is possible.';
+    else out += 'Every listed centre now has a fee from you.';
+    return out;
+  }
+  $('ai-summary-btn').addEventListener('click', function () {
+    var btn = this;
+    btn.disabled = true; btn.textContent = 'AI summarising…';
+    var box = $('ai-summary');
+    box.hidden = false;
+    box.textContent = 'Summarising only the centres listed below your budget…';
+    var prompt = AI_RULES + 'Summarise these search results for the student: nearest option, anything priced within/over budget, contact-ready centres, and what fee information is still missing.\n\nDATA:\n' + resultsContextText() + '\n\nBUDGET: ' + fmtINR(state.budget);
+    callAI(prompt).then(function (text) {
+      btn.disabled = false; btn.textContent = 'AI-summarise these centres';
+      box.textContent = '';
+      var p = document.createElement('span'); p.textContent = text;
+      var s = document.createElement('span'); s.className = 'ai-source'; s.textContent = 'AI summary · fees shown are the ones you added';
+      box.appendChild(p); box.appendChild(s);
+    }).catch(function () {
+      btn.disabled = false; btn.textContent = 'AI-summarise these centres';
+      box.textContent = '';
+      var p2 = document.createElement('span'); p2.textContent = deterministicSummary();
+      var s2 = document.createElement('span'); s2.className = 'ai-source'; s2.textContent = 'AI unreachable — summarised by FeeFit calculations';
+      box.appendChild(p2); box.appendChild(s2);
+    });
+  });
+  function renderCoachContext() {
+    $('coach-context-body').textContent = fullCoachContext();
+  }
+  $('coach-refresh').addEventListener('click', renderCoachContext);
+  function addChatMsg(who, text, label) {
+    var log = $('chat-log');
+    var d = document.createElement('div');
+    d.className = 'chat-msg ' + (who === 'user' ? 'chat-user' : 'chat-ai');
+    var p = document.createElement('p'); p.textContent = text;
+    var s = document.createElement('span'); s.className = 'chat-who'; s.textContent = label || who;
+    d.appendChild(p); d.appendChild(s);
+    log.appendChild(d);
+    log.scrollTop = log.scrollHeight;
+    return d;
+  }
+  function sendChat(question) {
+    var q = (question || '').trim();
+    if (!q) return;
+    addChatMsg('user', q, 'You');
+    var think = addChatMsg('ai', 'Thinking with your numbers…', 'FeeFit AI');
+    var btn = $('chat-send');
+    btn.disabled = true; btn.textContent = 'Thinking…';
+    renderCoachContext();
+    var prompt = AI_RULES + 'Answer the student question using this context.\n\nCONTEXT:\n' + fullCoachContext() + '\n\nQUESTION: ' + q;
+    callAI(prompt).then(function (text) {
+      btn.disabled = false; btn.textContent = 'Ask AI';
+      think.querySelector('p').textContent = text;
+      think.querySelector('.chat-who').textContent = 'FeeFit AI · numbers from this page';
+    }).catch(function () {
+      btn.disabled = false; btn.textContent = 'Ask AI';
+      think.querySelector('p').textContent = deterministicAnswer(q);
+      think.querySelector('.chat-who').textContent = 'AI unreachable — FeeFit calculations';
+    });
+    $('chat-log').scrollTop = $('chat-log').scrollHeight;
+  }
+  document.querySelectorAll('[data-coach-question]').forEach(function (b) {
+    b.addEventListener('click', function () { $('chat-input').value = b.getAttribute('data-coach-question'); sendChat(b.getAttribute('data-coach-question')); });
+  });
+  $('chat-send').addEventListener('click', function () { sendChat($('chat-input').value); $('chat-input').value = ''; });
+  $('chat-input').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); sendChat(this.value); this.value = ''; }
+  });
+
+  /* ---------- init ---------- */
+  $('ai-preset').value = aiSettings.preset || 'pollinations';
+  $('ai-endpoint').value = aiSettings.endpoint || '';
+  $('ai-model').value = aiSettings.model || '';
+  $('ai-key').value = aiSettings.key || '';
+  $('budget-input').value = state.budget;
+  $('budget-slider').value = Math.min(state.budget, 20000);
+  updateShortlistPill();
+  route();
+  // Live-first: fetch Mumbai live on load; the bundled snapshot is only the
+  // last-resort fallback if both live OpenStreetMap services are unreachable.
+  if (window.FEETFIT_DEMO && window.FEETFIT_DEMO.cities && window.FEETFIT_DEMO.cities.mumbai) {
+    loadLivePlace({ name: 'Mumbai', lat: window.FEETFIT_DEMO.cities.mumbai.lat, lon: window.FEETFIT_DEMO.cities.mumbai.lon }, 'mumbai');
+  } else {
+    setStatus('Demo snapshot unavailable — search a place above for live centres, or check your connection.');
+  }
+})();

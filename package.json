@@ -1,0 +1,22 @@
+{
+  "name": "feefit",
+  "version": "1.0.0",
+  "private": true,
+  "description": "FeeFit (ATLAS 2026, EC1 Student Budget Coach): find coaching centres that fit a student's real monthly budget. Real OpenStreetMap locations; fees only ever come from the student's own input.",
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "dev": "node scripts/serve.mjs",
+    "test": "node scripts/smoke-test.mjs",
+    "fetch-demo": "node scripts/fetch-demo.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "student-budget",
+    "coaching-centres",
+    "openstreetmap",
+    "overpass",
+    "atlas-2026"
+  ]
+}
