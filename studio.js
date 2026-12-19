@@ -701,6 +701,7 @@
   $('ai-preset').addEventListener('change', function () {
     var presets = {
       tokenharbor: { endpoint: 'https://tokenharbor.ai/v1', model: 'deepseek-v4.1-flash:free' },
+      tokenrouter: { endpoint: 'https://api.tokenrouter.com/v1', model: 'deepseek/deepseek-v4.1-flash-1214-free' },
       groq: { endpoint: 'https://api.groq.com/openai/v1', model: 'qwen/qwen3.8-27b' },
       openrouter: { endpoint: 'https://openrouter.ai/api/v1', model: 'openrouter/free' },
       gemini: { endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-flash-latest' }
