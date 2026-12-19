@@ -185,6 +185,11 @@ summary{font-size:16px}
 }
 @media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}*{transition:none!important}}
 
+/* page marker tag (landing page is one file, split into PAGE 1..7 blocks) */
+.page-tag{display:inline-block;font:600 11px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--red);border:1.2px solid rgba(189,48,34,.5);border-radius:3px;padding:5px 8px 4px;margin-bottom:12px;opacity:.8}
+.hero-copy .page-tag{margin-bottom:14px}
+#data .page-tag{color:#f8c650;border-color:rgba(248,198,80,.55)}
+.last .page-tag{color:#fffdf2;border-color:rgba(255,253,242,.6);opacity:.9}
 /* header: logo left, hamburger panel right */
 .nav{height:auto;padding:22px 0 10px;border-bottom:0;justify-content:space-between;position:relative}
 .mobile{display:flex;align-items:center;justify-content:center;width:48px;height:48px;margin-left:auto;padding:0;border:2px solid var(--ink);border-radius:4px;background:transparent;font-size:22px;line-height:1;color:var(--ink)}
@@ -223,9 +228,20 @@ nav.open .menu-cta:hover{color:#fffdf2;background:#000}
 </style>
 </head>
 <body>
+<!--
+  LANDING PAGE MAP - one file, 7 blocks in order. Search for "PAGE N:" to jump.
+  PAGE 1  Header + Hero          header + section.hero
+  PAGE 2  Budget ticket          section#ticket
+  PAGE 3  How it works           section#how
+  PAGE 4  Honest data            section#data
+  PAGE 5  Studio preview         section#studio
+  PAGE 6  FAQ                    section#faq
+  PAGE 7  Closing call + Footer  section.last + footer
+-->
 <div id="top">
 <a class="skip" href="#how">Skip to how it works</a>
 
+<!-- ================= PAGE 1: HEADER + HERO ================= -->
 <header>
 <div class="wrap nav">
 <a href="#top" class="brand" aria-label="FeeFit home">
@@ -246,6 +262,7 @@ nav.open .menu-cta:hover{color:#fffdf2;background:#000}
 <section class="hero">
 <div class="wrap hero-grid">
 <div class="hero-copy">
+<div class="page-tag">Page 1</div>
 <h1 class="hero-title"><span>Coaching that fits</span> <span>your <b class="hl">budget</b>.</span></h1>
 <div class="hero-below">
 <p>Real centres. Your fees. AI scam checks.</p>
@@ -259,7 +276,9 @@ nav.open .menu-cta:hover{color:#fffdf2;background:#000}
 </div>
 </section>
 
+<!-- ================= PAGE 2: BUDGET TICKET ================= -->
 <section class="wrap ticket-wrap" id="ticket">
+<div class="page-tag">Page 2</div>
 <div class="ticket">
 <div class="ticket-main">
 <div class="ticket-head"><svg class="ticket" viewBox="0 0 24 24" width="25" height="25" aria-hidden="true"><path d="M4 14v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2M4 20h16M4 12h16M18 2h-10a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2M2 12h2M22 12h2M2 20h2M22 20h2M4 4h2M4 22h2M18 4h2M18 22h2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><h2>Budget ticket</h2><label class="try" for="money">Try it!</label></div>
@@ -281,15 +300,19 @@ nav.open .menu-cta:hover{color:#fffdf2;background:#000}
 </div>
 </section>
 
+<!-- ================= PAGE 3: HOW IT WORKS ================= -->
 <section class="wrap block" id="how">
+<div class="page-tag">Page 3</div>
 <div class="label"><i></i>How it works</div>
 <h2>Three honest steps.</h2>
 <div class="steps" id="steps"></div>
 </section>
 
+<!-- ================= PAGE 4: HONEST DATA ================= -->
 <section id="data">
 <div class="wrap block columns">
 <div>
+<div class="page-tag">Page 4</div>
 <div class="label"><i></i>Honest data</div>
 <h2>What is real.<br/>What is yours.</h2>
 </div>
@@ -297,7 +320,9 @@ nav.open .menu-cta:hover{color:#fffdf2;background:#000}
 </div>
 </section>
 
+<!-- ================= PAGE 5: STUDIO PREVIEW ================= -->
 <section class="wrap block" id="studio">
+<div class="page-tag">Page 5</div>
 <div class="label"><i></i>Studio preview</div>
 <h2>Two tools. One honest plan.</h2>
 <p>Coaching Finder shows what fits your month — try editing the example fees below. Scam Finder checks an offer before you pay. Your coaching cap comes from the <a href="#ticket">budget ticket</a>.</p>
@@ -319,21 +344,26 @@ nav.open .menu-cta:hover{color:#fffdf2;background:#000}
 </div>
 </section>
 
+<!-- ================= PAGE 6: FAQ ================= -->
 <section class="wrap block columns" id="faq">
 <div>
+<div class="page-tag">Page 6</div>
 <div class="label"><i></i>FAQ</div>
 <h2>Asked straight,<br/>answered straight.</h2>
 </div>
 <div id="faqitems"></div>
 </section>
 
+<!-- ================= PAGE 7: CLOSING CALL + FOOTER ================= -->
 <section class="last">
+<div class="page-tag">Page 7</div>
 <h2>Your money has a month.<br/>Spend it on purpose.</h2>
 <a href="#ticket" class="btn end">Try the budget ticket <svg class="arrow" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
 <p style="margin-top:22px"><a href="studio#scam" style="color:#fffdf2;font-weight:660;text-decoration:underline">Or check a coaching offer with Scam Finder</a></p>
 </section>
 </main>
 
+<!-- PAGE 7 (footer) -->
 <footer class="wrap">
 <a href="#top" class="brand">
 <img class="brand-logo" src="logo-mark.png" alt="" width="44" height="44" loading="lazy" decoding="async">FeeFit
