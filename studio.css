@@ -399,3 +399,6 @@ a:hover{color:#a5281c}
   .choose-screen{padding:66px 0 18px}
   .choose-back{width:54px;top:10px;left:10px}
 }
+
+/* chooser page background image */
+body.choose-mode{background:#efe4cf url('chooser-bg.webp') center center / cover no-repeat fixed}

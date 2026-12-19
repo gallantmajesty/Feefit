@@ -92,6 +92,7 @@
     var scam = v === 'scam';
     var resultsPage = v === 'results' || v === 'plan' || v === 'coach' || v === 'method';
     var homePanel = $('view-home'), dashPanel = $('view-dashboard');
+    document.body.classList.toggle('choose-mode', home);
     if (homePanel) homePanel.hidden = !home;
     if (dashPanel) dashPanel.hidden = !(form || resultsPage);
     var fg = $('first-grid'), rc = $('results-card'), whyCard = document.querySelector('.why-card');
