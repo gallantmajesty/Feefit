@@ -130,7 +130,7 @@
     if (resultsPage && studioMap) setTimeout(function () { studioMap.invalidateSize(); }, 80);
   }
   function goResultsPage() {
-    if (location.hash === '#results') showView('results');
+    if (location.hash === '#results') route();
     else location.hash = 'results';
   }
   document.querySelectorAll('.studio-tab').forEach(function (t) {
@@ -149,17 +149,52 @@
   function bindChoose(id, view) {
     var b = $(id);
     if (b) b.addEventListener('click', function () {
-      if (location.hash === '#' + view) showView(view);
+      if (location.hash === '#' + view) route();
       else location.hash = view;
     });
   }
   bindChoose('choose-coaching', 'dashboard');
   bindChoose('choose-scam', 'scam');
+  var loaderTimer = 0;
   function route() {
     var h = (location.hash || '#home').replace('#', '');
     if (h === 'coach') h = 'plan';
     if (!h) h = 'home';
-    showView(['home', 'dashboard', 'results', 'plan', 'method', 'scam'].indexOf(h) > -1 ? h : 'home');
+    var view = ['home', 'dashboard', 'results', 'plan', 'method', 'scam'].indexOf(h) > -1 ? h : 'home';
+    var loader = document.getElementById('page-loader');
+    if (!loader) { showView(view); return; }
+    // Quick loader: spinner at the centre, transparent backdrop, shown while the next page is set up.
+    var started = performance.now();
+    loader.classList.add('is-on');
+    clearTimeout(loaderTimer);
+    var swapped = false;
+    function finish() {
+      var wait = Math.max(0, 280 - (performance.now() - started));
+      clearTimeout(loaderTimer);
+      loaderTimer = setTimeout(function () { loader.classList.remove('is-on'); }, wait);
+    }
+    function swap() {
+      if (swapped) return;
+      swapped = true;
+      showView(view);
+      if (view === 'home') {
+        var imgs = Array.prototype.slice.call(document.querySelectorAll('#view-home .choose-tile img'));
+        var pending = imgs.filter(function (im) { return !im.complete || !im.naturalWidth; });
+        if (pending.length) {
+          var left = pending.length;
+          var onDone = function () { if (--left <= 0) finish(); };
+          pending.forEach(function (im) {
+            im.addEventListener('load', onDone, { once: true });
+            im.addEventListener('error', onDone, { once: true });
+          });
+          clearTimeout(loaderTimer);
+          loaderTimer = setTimeout(finish, 1500); // never hold the loader longer than this
+          return;
+        }
+      }
+      finish();
+    }
+    requestAnimationFrame(function () { requestAnimationFrame(swap); });
   }
   window.addEventListener('hashchange', route);
 
