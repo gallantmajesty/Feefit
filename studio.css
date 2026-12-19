@@ -372,3 +372,19 @@ a:hover{color:#a5281c}
   .results-tools{grid-template-columns:1fr}
   .scam-ai-actions .btn-primary{width:100%;justify-content:center}
 }
+
+/* ===== Studio v5 — start = two torn-paper image options only ===== */
+.choose-screen{min-height:calc(100svh - 110px);display:flex;align-items:center;justify-content:center}
+.choose-grid{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:clamp(12px,3vw,44px);align-items:center;justify-items:center}
+.choose-tile{appearance:none;-webkit-appearance:none;border:0;background:none;padding:0;margin:0;width:100%;max-width:520px;cursor:pointer;display:block;transition:transform .22s ease,filter .22s ease;filter:drop-shadow(0 10px 18px rgba(32,30,26,.16))}
+.choose-tile img{display:block;width:100%;height:auto;pointer-events:none;user-select:none;-webkit-user-drag:none}
+.choose-tile:hover{transform:translateY(-6px) rotate(-1.2deg) scale(1.02)}
+.choose-tile + .choose-tile:hover{transform:translateY(-6px) rotate(1.2deg) scale(1.02)}
+.choose-tile:active{transform:scale(.97)}
+.choose-tile:focus-visible{outline:2px solid var(--red);outline-offset:10px;border-radius:10px}
+.studio-back{display:inline-block;margin:0 0 10px;padding-left:0;text-decoration:none}
+@media(max-width:640px){
+  .choose-screen{min-height:0;padding:6px 0 18px}
+  .choose-grid{grid-template-columns:1fr;gap:16px}
+  .choose-tile{max-width:min(84vw,380px)}
+}

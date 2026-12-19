@@ -97,6 +97,8 @@
     var fg = $('first-grid'), rc = $('results-card'), whyCard = document.querySelector('.why-card');
     if (fg) fg.hidden = !form;
     if (whyCard) whyCard.hidden = !form;
+    var dashBack = $('dash-back');
+    if (dashBack) dashBack.hidden = !form;
     if (rc) rc.hidden = !resultsPage;
     var planPanel = document.querySelector('[data-view-panel="plan"]');
     if (planPanel) planPanel.hidden = !resultsPage;
