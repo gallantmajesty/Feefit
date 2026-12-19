@@ -50,7 +50,7 @@ try {
   });
   check('dev server starts', up);
   if (up) {
-    for (const p of ['/', '/studio', '/styles.css', '/app.js', '/demo-centres.js', '/studio.html', '/studio.css', '/studio.js']) {
+    for (const p of ['/', '/studio', '/styles.css', '/app.js', '/demo-centres.js', '/studio.html', '/studio.css', '/studio.js', '/fonts/shine-typewriter.ttf', '/fonts/moms-typewriter.ttf']) {
       const res = await fetch(`http://localhost:${port}${p}`);
       const body = await res.text();
       check(`GET ${p} -> 200`, res.ok && body.length > 100, `${body.length} bytes`);
