@@ -6,6 +6,7 @@
 <title>FeeFit — Coaching Finder, Scam Finder &amp; Budget Planner</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="favicon.png">
+<link rel="stylesheet" href="./fade-boot.css">
 <meta name="description" content="Find real coaching centres near you on a live map, plan your coaching budget, and let AI flag scam warning signs in coaching offers with FeeFit." />
 <style>
 @font-face{font-family:'Shine Typewriter';src:url('fonts/shine-typewriter.ttf') format('truetype');font-weight:100 900;font-style:normal;font-display:swap}
@@ -187,7 +188,10 @@ summary{font-size:16px}
 .hero-grid{display:flex;flex-direction:column;align-items:center;gap:0;padding:clamp(26px,3vw,44px) 0 clamp(30px,3vw,46px)}
 .thumb{position:relative;width:min(88%,540px);margin:0 auto}
 .thumb-img{display:block;width:100%;height:auto;filter:drop-shadow(0 14px 22px rgba(32,30,26,.28));pointer-events:none;user-select:none}
-.thumb-title{position:absolute;inset:0;z-index:2;margin:0;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;transform:rotate(-2deg);font:650 clamp(28px,9.4vw,64px)/.94 var(--serif);letter-spacing:-.03em;text-transform:uppercase;white-space:nowrap}
+.thumb-veil{aspect-ratio:786/808;filter:none;pointer-events:auto;cursor:crosshair}
+.thumb-veil .dither-veil{mix-blend-mode:multiply}
+.thumb-fallback{display:block;width:100%;height:100%;object-fit:contain}
+.thumb-title{position:absolute;inset:0;z-index:2;pointer-events:none;margin:0;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;transform:rotate(-2deg);font:650 clamp(28px,9.4vw,64px)/.94 var(--serif);letter-spacing:-.03em;text-transform:uppercase;white-space:nowrap}
 .thumb-title span{display:block;color:#fffdf2;-webkit-text-stroke:4px #120f17;text-shadow:6px 6px 0 var(--red)}
 .thumb-title .hl{color:#ffd23f}
 .hero-below{display:flex;flex-direction:column;align-items:center;text-align:center;margin-top:26px}
@@ -225,7 +229,7 @@ summary{font-size:16px}
 <section class="hero">
 <div class="wrap hero-grid">
 <div class="thumb">
-<img class="thumb-img" src="hero-collage.png" alt="Paper collage of a student, a Mumbai bus and a clock tower" width="786" height="808">
+<div class="thumb-img thumb-veil" id="hero-veil" role="img" aria-label="Paper collage of a student, a Mumbai bus and a clock tower"></div>
 <h1 class="thumb-title"><span>Coaching that fits</span> <span class="hl">your budget.</span></h1>
 </div>
 <div class="hero-below">
