@@ -185,6 +185,16 @@ summary{font-size:16px}
 }
 @media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}*{transition:none!important}}
 
+/* crumple throw: pages 2-7 fly in as a paper ball and unfold (scroll trigger) */
+.crumple-page{position:relative}
+.crumple-ball{position:absolute;left:50%;top:50%;width:130px;height:130px;margin:-65px 0 0 -65px;border-radius:47% 53% 50% 50%/52% 48% 55% 45%;opacity:0;pointer-events:none;z-index:8;background:conic-gradient(from 25deg at 46% 44%,#f6ecd4,#d8c199 22%,#fbf3e0 44%,#c9ae83 66%,#f1e2c2 84%,#f6ecd4);box-shadow:inset -10px -12px 16px rgba(96,66,30,.4),inset 10px 10px 14px rgba(255,255,255,.6),0 16px 24px rgba(48,32,12,.38)}
+.crumple-page.crumple-armed{opacity:0}
+.crumple-page.crumple-armed .crumple-ball{opacity:1;translate:0 80vh;scale:3.2}
+.crumple-page.is-thrown{animation:pageThrow .95s cubic-bezier(.2,.75,.3,1) both}
+.crumple-page.is-thrown .crumple-ball{animation:ballThrow .95s cubic-bezier(.2,.75,.3,1) both}
+@keyframes pageThrow{0%{opacity:0;translate:0 85vh;scale:.15;rotate:-75deg}10%{opacity:1}45%{translate:0 -2vh;scale:.15;rotate:35deg}62%{translate:0 0;scale:.34;rotate:-8deg}100%{opacity:1;translate:0 0;scale:1;rotate:0}}
+@keyframes ballThrow{0%{opacity:0;scale:3;rotate:0}8%{opacity:1}45%{opacity:1;scale:5.2;rotate:-120deg}62%{opacity:0;scale:3.2;rotate:-160deg}100%{opacity:0;scale:2;rotate:-180deg}}
+@media(prefers-reduced-motion:reduce){.crumple-page.crumple-armed{opacity:1}.crumple-page.crumple-armed .crumple-ball{display:none}}
 /* page marker tag (landing page is one file, split into PAGE 1..7 blocks) */
 .page-tag{display:inline-block;font:600 11px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--red);border:1.2px solid rgba(189,48,34,.5);border-radius:3px;padding:5px 8px 4px;margin-bottom:12px;opacity:.8}
 .hero-copy .page-tag{margin-bottom:14px}
@@ -558,6 +568,37 @@ function closeMenu(){ menu=false; navlist.classList.remove('open'); mobileBtn.se
 document.querySelectorAll('nav a').forEach(a=>{ a.addEventListener('click', closeMenu); });
 document.addEventListener('click', e=>{ if(menu && !e.target.closest('header')) closeMenu(); });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && menu){ closeMenu(); mobileBtn.focus(); } });
+
+// crumple throw for pages 2-7: paper ball flies in from bottom and unfolds into the page
+(function(){
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var pages = ['#ticket', '#how', '#data', '#studio', '#faq', '.last'].map(function(sel){ return document.querySelector(sel); }).filter(Boolean);
+  if (reduce || !pages.length) return;
+  pages.forEach(function(sec, i){
+    sec.classList.add('crumple-page', 'crumple-armed');
+    var ball = document.createElement('span');
+    ball.className = 'crumple-ball';
+    ball.setAttribute('aria-hidden', 'true');
+    sec.appendChild(ball);
+  });
+  function check(){
+    var vh = window.innerHeight || 800;
+    pages.forEach(function(sec){
+      if (!sec.classList.contains('crumple-armed')) return;
+      var top = sec.getBoundingClientRect().top;
+      if (top < vh * 0.68) {
+        sec.classList.remove('crumple-armed');
+        void sec.offsetWidth;
+        sec.classList.add('is-thrown');
+        sec.addEventListener('animationend', function(e){ if (e.target === sec) sec.classList.remove('is-thrown'); });
+      }
+    });
+  }
+  window.addEventListener('scroll', check, { passive: true });
+  window.addEventListener('resize', check);
+  window.addEventListener('load', check);
+  setTimeout(check, 250);
+})();
 
 // init
 renderSteps();
