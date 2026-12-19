@@ -38,7 +38,7 @@
     place: null,            // {id?, name, lat, lon}
     centres: [],            // current results (with distanceKm from place)
     budget: parseFloat(loadJSON(LS_BUDGET, 3300)) || 0,
-    period: 'monthly', filterText: '',
+    period: 'monthly', filterText: '', userInitiated: false,
     radiusKm: 5, sort: 'distance', source: ''
   };
   var EXCLUDE_AMENITY = ['college', 'university', 'hospital', 'clinic', 'kindergarten', 'community_centre', 'library'];
@@ -76,17 +76,33 @@
 
   /* ---------- router ---------- */
   function showView(v) {
-    // Single scrolling page now: every section stays visible; the hash only
-    // scrolls to a section (dashboard=steps, plan=your month, coach=AI, method).
-    ['dashboard', 'plan', 'coach', 'method'].forEach(function (name) {
+    // Two pages: #dashboard = first page (location + budget ONLY);
+    // #results = second page (map + centres + your month + AI below).
+    var home = v === 'dashboard';
+    var fg = $('first-grid'), rc = $('results-card');
+    if (fg) fg.hidden = !home;
+    if (rc) rc.hidden = home;
+    var resultsPage = !home;
+    ['plan', 'method'].forEach(function (name) {
       var p = document.querySelector('[data-view-panel="' + name + '"]');
-      if (p) p.hidden = false;
+      if (p) p.hidden = !resultsPage;
     });
     if (v === 'plan') renderPlan();
     if (v === 'coach') renderCoachContext();
-    var target = document.querySelector('[data-view-panel="' + v + '"]');
-    if (target && v !== 'dashboard') target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    if (v === 'dashboard') window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (v === 'plan' || v === 'coach') {
+      var t = document.querySelector('[data-view-panel="plan"]');
+      if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (v === 'method') {
+      var m = document.querySelector('[data-view-panel="method"]');
+      if (m) m.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    if (resultsPage && studioMap) setTimeout(function () { studioMap.invalidateSize(); }, 80);
+  }
+  function goResultsPage() {
+    if (location.hash === '#results') showView('results');
+    else location.hash = 'results';
   }
   document.querySelectorAll('.studio-tab').forEach(function (t) {
     t.addEventListener('click', function () { location.hash = t.getAttribute('data-view'); });
@@ -94,9 +110,17 @@
   document.querySelectorAll('[data-goto]').forEach(function (b) {
     b.addEventListener('click', function () { location.hash = b.getAttribute('data-goto'); });
   });
+  var backBtn = $('back-to-home');
+  if (backBtn) backBtn.addEventListener('click', function () { location.hash = 'dashboard'; });
+  var gotoBtn = $('goto-results-btn');
+  if (gotoBtn) gotoBtn.addEventListener('click', function () {
+    if (state.place) goResultsPage();
+    else { setStatus('First tell us where you are — type a place above or tap Use my location.'); $('place-input').focus(); }
+  });
   function route() {
     var h = (location.hash || '#dashboard').replace('#', '');
-    showView(['dashboard', 'plan', 'coach', 'method'].indexOf(h) > -1 ? h : 'dashboard');
+    if (h === 'coach') h = 'plan';
+    showView(['dashboard', 'results', 'plan', 'method'].indexOf(h) > -1 ? h : 'dashboard');
   }
   window.addEventListener('hashchange', route);
 
@@ -297,6 +321,9 @@
     hideError();
     renderResults();
     scheduleAiAnalysis();
+    var navigate = state.userInitiated;
+    state.userInitiated = false;
+    if (navigate) goResultsPage();
   }
   function loadDemoPlace(id) {
     var demo = window.FEETFIT_DEMO;
@@ -459,7 +486,7 @@
       var b = document.createElement('small');
       b.textContent = Math.abs(p.lat).toFixed(2) + '°' + (p.lat >= 0 ? 'N' : 'S') + ', ' + Math.abs(p.lon).toFixed(2) + '°' + (p.lon >= 0 ? 'E' : 'W');
       d.appendChild(a); d.appendChild(b);
-      d.addEventListener('click', function () { suggBox.hidden = true; loadLivePlace(p); });
+      d.addEventListener('click', function () { suggBox.hidden = true; state.userInitiated = true; loadLivePlace(p); });
       suggBox.appendChild(d);
     });
     suggBox.hidden = false;
@@ -485,13 +512,13 @@
     var demo = window.FEETFIT_DEMO;
     if (demo && demo.cities) {
       var hit = Object.keys(demo.cities).filter(function (k) { return demo.cities[k].name.toLowerCase() === q.toLowerCase(); })[0];
-      if (hit) { loadDemoPlace(hit); return; }
+      if (hit) { state.userInitiated = true; loadDemoPlace(hit); return; }
     }
     suggBox.hidden = true;
     setStatus('Locating “' + q + '”…');
     geocode(q).then(function (list) {
       if (!list.length) { setStatus('No place found for “' + q + '”. Try another spelling or a nearby town.'); return; }
-      if (list.length === 1) loadLivePlace(list[0]);
+      if (list.length === 1) { state.userInitiated = true; loadLivePlace(list[0]); }
       else { setStatus('Pick the right place:'); showSuggestions(list); }
     }).catch(function () {
       setStatus('Live search unavailable right now. Check your connection, or use a demo city (works offline).');
@@ -502,7 +529,7 @@
     if (!e.target.closest || (!e.target.closest('#place-input') && !e.target.closest('#place-suggestions'))) suggBox.hidden = true;
   });
   document.querySelectorAll('[data-demo-place]').forEach(function (b) {
-    b.addEventListener('click', function () { hideError(); loadDemoPlace(b.getAttribute('data-demo-place')); });
+    b.addEventListener('click', function () { hideError(); state.userInitiated = true; loadDemoPlace(b.getAttribute('data-demo-place')); });
   });
   $('locate-btn').addEventListener('click', function () {
     var msg = $('locate-msg');
@@ -510,6 +537,7 @@
     msg.textContent = 'Finding your location…';
     navigator.geolocation.getCurrentPosition(function (pos) {
       msg.textContent = '';
+      state.userInitiated = true;
       loadLivePlace({ name: 'Your location', lat: pos.coords.latitude, lon: pos.coords.longitude });
     }, function () {
       msg.textContent = 'Location unavailable or denied. Search for a place instead.';

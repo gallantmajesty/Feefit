@@ -31,7 +31,7 @@
       <h1 id="dash-title" class="studio-h1">Coaching near you, within your budget.</h1>
 
       <!-- FIRST PAGE: only location + budget -->
-      <div class="first-grid">
+      <div class="first-grid" id="first-grid">
         <article class="paper-card">
           <p class="card-eyebrow">Where are you?</p>
           <label class="sr-only" for="place-input">Search your city or area</label>
@@ -81,13 +81,15 @@
               </select>
             </label>
           </div>
+          <button class="btn-primary goto-results-btn" type="button" id="goto-results-btn">See centres →</button>
         </article>
       </div>
 
       <!-- RESULTS: map left, centres right -->
-      <article class="paper-card results-card" aria-labelledby="results-title">
+      <article class="paper-card results-card" id="results-card" aria-labelledby="results-title" hidden>
         <div class="results-head">
           <div>
+            <button class="text-btn back-btn" type="button" id="back-to-home">← Change place or budget</button>
             <h2 id="results-title" class="results-title">Centres near <span id="result-place-label">—</span></h2>
             <p class="results-sub"><strong id="result-count">No place searched yet</strong> <span id="result-source" class="result-source"></span></p>
           </div>
