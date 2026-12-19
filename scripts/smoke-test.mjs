@@ -50,12 +50,14 @@ try {
   });
   check('dev server starts', up);
   if (up) {
-    for (const p of ['/', '/styles.css', '/app.js', '/demo-centres.js', '/studio.html', '/studio.css', '/studio.js']) {
+    for (const p of ['/', '/studio', '/styles.css', '/app.js', '/demo-centres.js', '/studio.html', '/studio.css', '/studio.js']) {
       const res = await fetch(`http://localhost:${port}${p}`);
       const body = await res.text();
       check(`GET ${p} -> 200`, res.ok && body.length > 100, `${body.length} bytes`);
     }
-    const studio = await (await fetch(`http://localhost:${port}/studio.html`)).text();
+    const landing = await (await fetch(`http://localhost:${port}/`)).text();
+    check('landing links to /studio (no .html URLs)', /href="studio"/.test(landing) && !/href="[^"]+\.html"/.test(landing));
+    const studio = await (await fetch(`http://localhost:${port}/studio`)).text();
     check('studio loads demo data before studio.js',
       studio.indexOf('demo-centres.js') > -1 && studio.indexOf('demo-centres.js') < studio.indexOf('studio.js'));
     const blockedStatus = await new Promise((resolve) => {

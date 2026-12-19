@@ -194,3 +194,4 @@ h1 em,.closing h2 em{
 ::selection{background:rgba(139,92,246,.45);color:#fff}
 .reveal{transition:opacity .6s ease,transform .6s ease}
 
+:root{color-scheme:dark}

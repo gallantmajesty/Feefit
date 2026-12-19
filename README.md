@@ -24,7 +24,8 @@ npm test         # smoke test
 npm run fetch-demo   # regenerate demo-centres.js from OpenStreetMap
 ```
 
-`studio.html` is the app (dashboard-first). Demo cities Mumbai, Delhi and
+The app lives at the clean route `/studio` (served from `studio.html`);
+the landing page at `/` links to it. Demo cities Mumbai, Delhi and
 Bengaluru work offline from the bundled snapshot; everywhere else fetches
 live from OpenStreetMap's Overpass API (needs internet; busy-service
 replies get a clear retry message and a mirror fallback).
@@ -33,27 +34,31 @@ replies get a clear retry message and a mirror fallback).
 
 - **Landing page** (`index.html`) — the pitch, a working "budget ticket"
   widget, how it works, and the honest-data promise.
-- **Studio** (`studio.html`) — a two-box dashboard:
-  - *Left box (yours):* place search (Open-Meteo geocoding, demo cities,
-    browser location), monthly coaching budget, travel radius, ranking.
-  - *Right box (the looking):* OpenStreetMap embed + ranked real centres
-    with computed distance, phone/website links where the map has them,
-    fee entry per centre, and instant budget verdicts.
-  - *Shortlist & plan:* shortlisted centres with your fees, a travel
-    estimate (assumptions you set: class days/month, ₹ per km), month
-    total vs budget, and a savings-goal calculator.
+- **Studio** (`/studio`) — two pages, Antigravity theme (deep navy-black,
+  violet to cyan gradients, glass panels, dark map tiles):
+  - *Page 1 — location and budget only:* place search (Open-Meteo
+    geocoding, demo cities, browser location), monthly/yearly budget
+    toggle with slider, radius and sort, plus "Why do you want coaching?
+    For what?" (one line + 5 quick chips, saved and fed to the AI
+    context).
+  - *Page 2 — map and centres:* Leaflet map with numbered pins on the
+    left, matched centre cards on the right with computed distance,
+    phone/website links, "Find by name" filter, fee sorting (low to high
+    / high to low) and fee entry per centre with instant verdicts
+    (Within budget / amount over).
+  - *Shortlist, plan and AI:* shortlisted centres with your fees, a
+    travel estimate (class days/month and ₹ per km you set), month total
+    vs budget, savings-goal calculator, and the AI Coach panel.
+  - *AI Coach:* default is the free keyless Pollinations endpoint.
+    Optional presets: TokenHarbor (free DeepSeek / MiMo models),
+    TokenRouter, Groq, OpenRouter, Gemini, or a custom gateway. Paste
+    your own key; it stays in this browser only, never in the repo.
+    It sees only the numbers on the page (budget, your fees, computed
+    distances/totals and your "why" line) and is told never to invent
+    fees or centres. A Class 10 student does not get Class 12 advice
+    unless they said so. If AI is unreachable, FeeFit answers from its
+    own calculations and says so.
   - *Method:* sources, formulas, limits — on the page.
-  - *Ask FeeFit AI* — a core, user-triggered AI coach with its own Studio
-    tab (plus an AI summary for every results list and the plan panel).
-    Default: free keyless Pollinations endpoint. It receives only the
-    numbers already on the page — budget, student-entered fees, computed
-    distances/totals, shown in the "what the AI can see" panel — with
-    instructions never to invent fees or centres. A student with their
-    own free OpenAI-compatible key (OpenRouter, Groq, TokenHarbor /
-    TokenRouter-style gateways, …) can paste it in the AI Coach panel;
-    it is stored only in that browser, never in the repo. If AI is
-    unreachable, the identical questions are answered by the app's own
-    deterministic calculations and labelled as such.
 
 Everything a student enters (budget, fees, shortlist) stays in their own
 browser's `localStorage`. No accounts, no uploads, no tracking.
@@ -75,7 +80,7 @@ Full method is in the Studio's Method view.
 | File | Purpose |
 |---|---|
 | `index.html`, `styles.css`, `app.js` | Landing page + budget-ticket widget |
-| `studio.html`, `studio.css`, `studio.js` | Studio dashboard, results, shortlist & plan |
+| `studio.html`, `studio.css`, `studio.js` | Studio at `/studio`: two-page flow, map, centres, plan and AI Coach |
 | `demo-centres.js` | Real OSM snapshot for Mumbai/Delhi/Bengaluru (offline) |
 | `scripts/fetch-demo.mjs` | Regenerates `demo-centres.js` (no fees, ever) |
 | `scripts/serve.mjs` | Zero-dependency dev server (`npm start`) |

@@ -247,3 +247,14 @@ body{
 .result-map{background:#0b0b18;border-color:rgba(255,255,255,.10)}
 .map-note{color:var(--muted)}
 
+
+/* ===== Antigravity polish: dark controls + legible panels ===== */
+:root{color-scheme:dark}
+.studio-select option{background:#14142a;color:#edeafd}
+.fee-input-wrap input{color:#edeafd}
+.centre-fee-row,.plan-rows,.plan-rows div,.ai-provider{border-color:rgba(255,255,255,.10)}
+.ai-provider{border-top-color:rgba(255,255,255,.10)}
+.ai-provider summary{color:#edeafd}
+.coach-context-body{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.12);color:var(--ink-soft)}
+.chat-log{margin-top:12px}
+.copy-status{color:#67e8f9}

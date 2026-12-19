@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f5f2">
+  <meta name="theme-color" content="#080814">
   <title>FeeFit Studio — find coaching near you</title>
   <meta name="description" content="Tell FeeFit where you are and your coaching budget (monthly or yearly). Real centres on a live map, ranked by distance, priced only with fees you add.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232e4b34'/%3E%3Crect x='6' y='11' width='20' height='10' rx='2' fill='none' stroke='%23e8a33d' stroke-width='1.8'/%3E%3Ccircle cx='16' cy='16' r='2.6' fill='%23f3ecdd'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23080814'/%3E%3Crect x='6' y='11' width='20' height='10' rx='2' fill='none' stroke='%23a78bfa' stroke-width='1.8'/%3E%3Ccircle cx='16' cy='16' r='2.6' fill='%2322d3ee'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="studio.css">
@@ -127,7 +127,7 @@
               Nothing is mapped here yet. Try a wider distance above, or a nearby area name — FeeFit shows what exists and says so plainly when it doesn&#8217;t.
             </div>
             <p class="field-help">On any card, type the fee you were actually quoted and tap Shortlist for the best fits. Fees are yours — never invented.</p>
-            <button class="row-btn" type="button" id="ai-summary-btn" hidden>AI: analyse these centres for me</button>
+            <button class="row-btn" type="button" id="ai-summary-btn" hidden>AI: re-run analysis</button>
           </div>
         </div>
       </article>
@@ -188,7 +188,15 @@
           <label class="field-label" for="ai-endpoint">API base URL</label>
           <input id="ai-endpoint" class="studio-input" type="url" placeholder="https://api.tokenrouter.com/v1" autocomplete="off">
           <label class="field-label" for="ai-model">Model ID</label>
-          <input id="ai-model" class="studio-input" type="text" placeholder="e.g. deepseek/deepseek-v4.1-flash-1214-free" autocomplete="off">
+          <input id="ai-model" class="studio-input" type="text" list="ai-model-options" placeholder="e.g. deepseek-v4.1-flash:free" autocomplete="off">
+          <datalist id="ai-model-options">
+            <option value="deepseek-v4.1-flash:free"></option>
+            <option value="mimo-v2.6-flash:free"></option>
+            <option value="deepseek/deepseek-v4.1-flash-1214-free"></option>
+            <option value="openrouter/free"></option>
+            <option value="gemini-flash-latest"></option>
+          </datalist>
+          <p class="field-help">TokenHarbor free models: deepseek-v4.1-flash:free and mimo-v2.6-flash:free. Pick a provider, paste your own key, then ask. Without a key, FeeFit uses the free Pollinations default.</p>
           <label class="field-label" for="ai-key">API key (stays in this browser only)</label>
           <input id="ai-key" class="studio-input" type="password" placeholder="Paste your key here" autocomplete="off">
           <p id="ai-provider-status" class="copy-status" aria-live="polite"></p>

@@ -264,7 +264,7 @@
         '<label class="sr-only" for="fee-' + esc(c.id.replace(/[^a-z0-9]/gi, '')) + '">Monthly fee you found for ' + esc(c.name) + ' in rupees</label>' +
         '<span class="fee-input-wrap"><span aria-hidden="true">₹</span><input type="number" min="0" step="50" inputmode="numeric" placeholder="Fee / month" value="' + (feeVal === '' ? '' : feeVal) + '" data-fee-input="' + esc(c.id) + '"></span>' +
         '<span class="verdict ' + v.cls + '" data-verdict>' + esc(v.text) + '</span>' +
-        '<button class="row-btn' + (isShortlisted(c.id) ? ' is-shortlisted' : '') + '" type="button" data-toggle-shortlist="' + esc(c.id) + '">' + (isShortlisted(c.id) ? 'Shortlisted ✓' : 'Shortlist') + '</button>' +
+        '<button class="row-btn' + (isShortlisted(c.id) ? ' is-shortlisted' : '') + '" type="button" data-toggle-shortlist="' + esc(c.id) + '" aria-pressed="' + (isShortlisted(c.id) ? 'true' : 'false') + '">' + (isShortlisted(c.id) ? 'Shortlisted' : 'Shortlist') + '</button>' +
         '</div>' +
         '<p class="fee-note">Fee not on the map? Type the fee you were actually quoted. It stays in this browser.</p>' +
         '</article>';
@@ -275,11 +275,12 @@
         var v = parseFloat(input.value);
         if (isNum(v) && v >= 0) fees[id] = Math.round(v); else delete fees[id];
         saveJSON(LS_FEES, fees);
+        updateShortlistSnapshots();
+        if (state.sort === 'fee-asc' || state.sort === 'fee-desc') { renderResults(); return; }
         var card = input.closest('.centre-card');
         var vd = card.querySelector('[data-verdict]');
         var centre = state.centres.filter(function (c) { return c.id === id; })[0];
         if (centre && vd) { var nv = verdictFor(centre); vd.className = 'verdict ' + nv.cls; vd.textContent = nv.text; }
-        updateShortlistSnapshots();
         syncMapMarkers(centres);
       });
     });
@@ -810,15 +811,20 @@
     }
     return pollinationsCall(prompt);
   }
-  function saveAiSettings() {
+  function saveAiSettings(silent) {
     aiSettings.preset = $('ai-preset').value;
     aiSettings.endpoint = $('ai-endpoint').value.trim();
     aiSettings.model = $('ai-model').value.trim();
     aiSettings.key = $('ai-key').value.trim();
     saveJSON(LS_AI, aiSettings);
+    if (silent) return;
     var st = $('ai-provider-status');
-    st.textContent = aiSettings.key && aiSettings.endpoint ? 'Saved — AI Coach will use your provider.' : 'Saved — using free default AI for now.';
-    setTimeout(function () { st.textContent = ''; }, 2500);
+    var label = $('ai-preset').options[$('ai-preset').selectedIndex].textContent.split(' — ')[0];
+    if (aiSettings.key && aiSettings.endpoint) {
+      st.textContent = 'Active provider: ' + label + (aiSettings.model ? ' · ' + aiSettings.model : '') + '. Key stays in this browser only.';
+    } else {
+      st.textContent = 'Active provider: Pollinations (free, no key). A pasted key is needed to use ' + label + '.';
+    }
   }
   $('ai-preset').addEventListener('change', function () {
     var presets = {
@@ -832,7 +838,7 @@
       $('ai-endpoint').value = presets[this.value].endpoint;
       if (presets[this.value].model) $('ai-model').value = presets[this.value].model;
     }
-    if (this.value === 'pollinations') { $('ai-endpoint').value = ''; $('ai-key').value = ''; }
+    if (this.value === 'pollinations') { $('ai-endpoint').value = ''; $('ai-model').value = ''; $('ai-key').value = ''; }
     saveAiSettings();
   });
   ['ai-endpoint', 'ai-model', 'ai-key'].forEach(function (id) {
@@ -855,21 +861,24 @@
     else out += 'Every listed centre now has a fee from you.';
     return out;
   }
+  function setAiSummaryBtn(label) {
+    var b = $('ai-summary-btn');
+    if (b) { b.disabled = label === 'AI is thinking…'; b.textContent = label; }
+  }
   $('ai-summary-btn').addEventListener('click', function () {
-    var btn = this;
-    btn.disabled = true; btn.textContent = 'AI summarising…';
+    setAiSummaryBtn('AI is thinking…');
     var box = $('ai-summary');
     box.hidden = false;
-    box.textContent = 'Summarising only the centres listed below your budget…';
+    box.textContent = 'Summarising only the numbers on this page…';
     var prompt = AI_RULES + 'Summarise these search results for the student: nearest option, anything priced within/over budget, contact-ready centres, and what fee information is still missing.\n\nDATA:\n' + resultsContextText() + '\n\nBUDGET: ' + fmtINR(state.budget);
     callAI(prompt).then(function (text) {
-      btn.disabled = false; btn.textContent = 'AI-summarise these centres';
+      setAiSummaryBtn('AI: re-run analysis');
       box.textContent = '';
       var p = document.createElement('span'); p.textContent = text;
       var s = document.createElement('span'); s.className = 'ai-source'; s.textContent = 'AI summary · fees shown are the ones you added';
       box.appendChild(p); box.appendChild(s);
     }).catch(function () {
-      btn.disabled = false; btn.textContent = 'AI-summarise these centres';
+      setAiSummaryBtn('AI: re-run analysis');
       box.textContent = '';
       var p2 = document.createElement('span'); p2.textContent = deterministicSummary();
       var s2 = document.createElement('span'); s2.className = 'ai-source'; s2.textContent = 'AI unreachable — summarised by FeeFit calculations';
@@ -972,6 +981,7 @@
   $('ai-endpoint').value = aiSettings.endpoint || '';
   $('ai-model').value = aiSettings.model || '';
   $('ai-key').value = aiSettings.key || '';
+  saveAiSettings();
   syncBudgetDisplay();
   updateShortlistPill();
   route();

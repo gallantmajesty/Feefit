@@ -1,8 +1,10 @@
-// Zero-dependency static server for FeeFit (npm start).
+// Zero-dependency server for FeeFit (npm start): static files + the deep
+// research API (POST /api/research, streamed as newline-delimited JSON).
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runResearch, providerSummary } from './research.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const port = Number(process.env.PORT) || 5174;
@@ -19,11 +21,78 @@ const MIME = {
   '.ico': 'image/x-icon',
 };
 
+function readBody(req, limit) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > limit) { reject(new Error('too large')); req.destroy(); return; }
+      chunks.push(c);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+
 const server = createServer(async (req, res) => {
   try {
     const urlPath = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+
+    // --- API: providers that are configured (names only, never keys) ---
+    if (req.method === 'GET' && urlPath === '/api/research/providers') {
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify(providerSummary()));
+      return;
+    }
+
+    // --- API: deep research (streams progress as NDJSON) ---
+    if (req.method === 'POST' && urlPath === '/api/research') {
+      let input;
+      try {
+        input = JSON.parse(await readBody(req, 256 * 1024));
+      } catch {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' }).end(JSON.stringify({ error: 'Invalid JSON body' }));
+        return;
+      }
+      res.writeHead(200, {
+        'Content-Type': 'application/x-ndjson; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'X-Accel-Buffering': 'no',
+      });
+      res.flushHeaders();
+      let ended = false;
+      let cancelled = false;
+      res.on('close', () => { if (!ended) cancelled = true; });
+      let chain = Promise.resolve();
+      const emit = (event) => {
+        if (ended) return;
+        chain = chain.then(() => new Promise((resolve) => {
+          if (ended) { resolve(); return; }
+          res.write(JSON.stringify(event) + '\n', () => resolve());
+        }));
+      };
+      try {
+        await runResearch(input, emit, { cancelled: () => cancelled });
+        await chain;
+      } catch (err) {
+        emit({ t: 'error', message: 'Research failed: ' + String(err && err.message || err) });
+        await chain;
+        console.error('research error:', err && err.message);
+      }
+      ended = true;
+      try { res.end(); } catch { /* closed */ }
+      return;
+    }
+
+    // --- static files ---
     let rel = urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, '');
     if (rel === 'studio') rel = 'studio.html'; // clean app route: /studio
+    // never serve dotfiles (.env, .git, ...)
+    if (rel.split('/').some((seg) => seg.startsWith('.'))) {
+      res.writeHead(404, { 'Content-Type': 'text/plain' }).end('Not found');
+      return;
+    }
     const filePath = path.join(root, rel);
     if (!filePath.startsWith(root + path.sep) && filePath !== root) {
       res.writeHead(403, { 'Content-Type': 'text/plain' }).end('Forbidden');
@@ -41,10 +110,14 @@ const server = createServer(async (req, res) => {
     });
     res.end(body);
   } catch (err) {
-    res.writeHead(500, { 'Content-Type': 'text/plain' }).end('Server error');
+    if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'text/plain' }).end('Server error');
+    else try { res.end(); } catch { /* closed */ }
     console.error(err);
   }
 });
+
+server.requestTimeout = 0;   // deep research runs can take several minutes
+server.headersTimeout = 65000;
 
 server.listen(port, () => {
   console.log(`FeeFit running at http://localhost:${port}`);
