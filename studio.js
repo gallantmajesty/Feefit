@@ -75,17 +75,17 @@
 
   /* ---------- router ---------- */
   function showView(v) {
-    document.querySelectorAll('.studio-tab').forEach(function (t) {
-      var on = t.getAttribute('data-view') === v;
-      t.classList.toggle('is-active', on);
-      t.setAttribute('aria-pressed', on ? 'true' : 'false');
-    });
+    // Single scrolling page now: every section stays visible; the hash only
+    // scrolls to a section (dashboard=steps, plan=your month, coach=AI, method).
     ['dashboard', 'plan', 'coach', 'method'].forEach(function (name) {
       var p = document.querySelector('[data-view-panel="' + name + '"]');
-      if (p) p.hidden = name !== v;
+      if (p) p.hidden = false;
     });
     if (v === 'plan') renderPlan();
     if (v === 'coach') renderCoachContext();
+    var target = document.querySelector('[data-view-panel="' + v + '"]');
+    if (target && v !== 'dashboard') target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (v === 'dashboard') window.scrollTo({ top: 0, behavior: 'smooth' });
   }
   document.querySelectorAll('.studio-tab').forEach(function (t) {
     t.addEventListener('click', function () { location.hash = t.getAttribute('data-view'); });
