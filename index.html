@@ -185,16 +185,14 @@ summary{font-size:16px}
 }
 @media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}*{transition:none!important}}
 
-/* crumple throw: pages 2-7 fly in as a paper ball and unfold (scroll trigger) */
-.crumple-page{position:relative}
-.crumple-ball{position:absolute;left:50%;top:50%;width:130px;height:130px;margin:-65px 0 0 -65px;border-radius:47% 53% 50% 50%/52% 48% 55% 45%;opacity:0;pointer-events:none;z-index:8;background:conic-gradient(from 25deg at 46% 44%,#f6ecd4,#d8c199 22%,#fbf3e0 44%,#c9ae83 66%,#f1e2c2 84%,#f6ecd4);box-shadow:inset -10px -12px 16px rgba(96,66,30,.4),inset 10px 10px 14px rgba(255,255,255,.6),0 16px 24px rgba(48,32,12,.38)}
+/* crumple throw: pages 2-7 - paper ball flies from bottom of screen to centre, then unfolds into the page */
+.crumple-page{position:relative;transform-origin:50% 0}
 .crumple-page.crumple-armed{opacity:0}
-.crumple-page.crumple-armed .crumple-ball{opacity:1;translate:0 80vh;scale:3.2}
-.crumple-page.is-thrown{animation:pageThrow .95s cubic-bezier(.2,.75,.3,1) both}
-.crumple-page.is-thrown .crumple-ball{animation:ballThrow .95s cubic-bezier(.2,.75,.3,1) both}
-@keyframes pageThrow{0%{opacity:0;translate:0 85vh;scale:.15;rotate:-75deg}10%{opacity:1}45%{translate:0 -2vh;scale:.15;rotate:35deg}62%{translate:0 0;scale:.34;rotate:-8deg}100%{opacity:1;translate:0 0;scale:1;rotate:0}}
-@keyframes ballThrow{0%{opacity:0;scale:3;rotate:0}8%{opacity:1}45%{opacity:1;scale:5.2;rotate:-120deg}62%{opacity:0;scale:3.2;rotate:-160deg}100%{opacity:0;scale:2;rotate:-180deg}}
-@media(prefers-reduced-motion:reduce){.crumple-page.crumple-armed{opacity:1}.crumple-page.crumple-armed .crumple-ball{display:none}}
+.crumple-ball{position:fixed;left:50%;top:50%;width:170px;height:170px;margin:-85px 0 0 -85px;border-radius:47% 53% 50% 50%/52% 48% 55% 45%;opacity:0;pointer-events:none;z-index:60;background:radial-gradient(circle at 32% 28%,#fffaf0 0,#f1e3c4 32%,#d6bf95 58%,#b39463 100%);box-shadow:inset -14px -16px 22px rgba(90,62,30,.42),inset 12px 12px 18px rgba(255,255,255,.55),0 22px 30px rgba(40,25,10,.4);will-change:transform,opacity}
+.crumple-ball:before{content:'';position:absolute;inset:0;border-radius:inherit;background:linear-gradient(125deg,transparent 30%,rgba(120,86,40,.28) 31%,rgba(255,250,235,.32) 34%,transparent 40%),linear-gradient(40deg,transparent 46%,rgba(110,80,40,.3) 47%,rgba(255,250,235,.35) 50%,transparent 56%),linear-gradient(-70deg,transparent 60%,rgba(110,80,40,.25) 61%,rgba(255,250,235,.3) 64%,transparent 69%)}
+.crumple-page.is-thrown{animation:pageUnfold .62s cubic-bezier(.2,.8,.25,1.06) .6s both}
+@keyframes pageUnfold{0%{opacity:0;scale:.14;rotate:-14deg}35%{opacity:1}100%{opacity:1;scale:1;rotate:0}}
+@media(prefers-reduced-motion:reduce){.crumple-page.crumple-armed{opacity:1}}
 /* page marker tag (landing page is one file, split into PAGE 1..7 blocks) */
 .page-tag{display:inline-block;font:600 11px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--red);border:1.2px solid rgba(189,48,34,.5);border-radius:3px;padding:5px 8px 4px;margin-bottom:12px;opacity:.8}
 .hero-copy .page-tag{margin-bottom:14px}
@@ -569,28 +567,42 @@ document.querySelectorAll('nav a').forEach(a=>{ a.addEventListener('click', clos
 document.addEventListener('click', e=>{ if(menu && !e.target.closest('header')) closeMenu(); });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && menu){ closeMenu(); mobileBtn.focus(); } });
 
-// crumple throw for pages 2-7: paper ball flies in from bottom and unfolds into the page
+
+// crumple throw for pages 2-7: paper ball flies from bottom of screen to centre, then the page unfolds
 (function(){
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var pages = ['#ticket', '#how', '#data', '#studio', '#faq', '.last'].map(function(sel){ return document.querySelector(sel); }).filter(Boolean);
   if (reduce || !pages.length) return;
-  pages.forEach(function(sec, i){
-    sec.classList.add('crumple-page', 'crumple-armed');
-    var ball = document.createElement('span');
-    ball.className = 'crumple-ball';
-    ball.setAttribute('aria-hidden', 'true');
-    sec.appendChild(ball);
-  });
+  var ball = document.createElement('span');
+  ball.className = 'crumple-ball';
+  ball.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(ball);
+  var busy = false, queue = [];
+  pages.forEach(function(sec){ sec.classList.add('crumple-page', 'crumple-armed'); });
+  function play(sec){
+    busy = true;
+    var flight = ball.animate([
+      { transform: 'translate(-50%, -50%) translateY(82vh) rotate(0deg) scale(.34)', opacity: 0, offset: 0 },
+      { opacity: 1, offset: .14 },
+      { transform: 'translate(-50%, -50%) translateY(-6vh) rotate(300deg) scale(1.14)', opacity: 1, offset: .72 },
+      { transform: 'translate(-50%, -50%) translateY(0) rotate(350deg) scale(1)', opacity: 1, offset: .86 },
+      { transform: 'translate(-50%, -50%) translateY(0) rotate(360deg) scale(.16)', opacity: 0, offset: 1 }
+    ], { duration: 1050, easing: 'cubic-bezier(.22,.68,.3,1)' });
+    flight.onfinish = function(){
+      sec.classList.remove('crumple-armed');
+      sec.classList.add('is-thrown');
+      sec.addEventListener('animationend', function(e){ if (e.target === sec) sec.classList.remove('is-thrown'); });
+      busy = false;
+      if (queue.length) play(queue.shift());
+    };
+  }
   function check(){
     var vh = window.innerHeight || 800;
     pages.forEach(function(sec){
-      if (!sec.classList.contains('crumple-armed')) return;
-      var top = sec.getBoundingClientRect().top;
-      if (top < vh * 0.68) {
-        sec.classList.remove('crumple-armed');
-        void sec.offsetWidth;
-        sec.classList.add('is-thrown');
-        sec.addEventListener('animationend', function(e){ if (e.target === sec) sec.classList.remove('is-thrown'); });
+      if (!sec.classList.contains('crumple-armed') || sec.dataset.throwQueued) return;
+      if (sec.getBoundingClientRect().top < vh * 0.62) {
+        sec.dataset.throwQueued = '1';
+        if (busy) queue.push(sec); else play(sec);
       }
     });
   }
