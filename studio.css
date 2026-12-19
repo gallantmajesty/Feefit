@@ -388,3 +388,14 @@ a:hover{color:#a5281c}
   .choose-grid{grid-template-columns:1fr;gap:16px}
   .choose-tile{max-width:min(84vw,380px)}
 }
+
+/* chooser back button (torn paper image, top-left corner) */
+.choose-back{position:fixed;top:clamp(10px,2vw,22px);left:clamp(10px,2vw,22px);z-index:30;display:block;width:clamp(56px,6vw,84px);padding:0;border:0;background:none;transition:transform .2s ease;filter:drop-shadow(0 4px 8px rgba(32,30,26,.16))}
+.choose-back img{display:block;width:100%;height:auto;pointer-events:none;user-select:none;-webkit-user-drag:none}
+.choose-back:hover{transform:translateX(-4px) rotate(-3deg) scale(1.05)}
+.choose-back:active{transform:scale(.95)}
+.choose-back:focus-visible{outline:2px solid var(--red);outline-offset:6px;border-radius:10px}
+@media(max-width:640px){
+  .choose-screen{padding:66px 0 18px}
+  .choose-back{width:54px;top:10px;left:10px}
+}
