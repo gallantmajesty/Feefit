@@ -402,3 +402,13 @@ a:hover{color:#a5281c}
 
 /* chooser page background image */
 body.choose-mode{background:#efe4cf url('chooser-bg.webp') center center / cover no-repeat fixed}
+
+/* v5.1 — new landscape paper back button (all views) + new chooser background */
+body.choose-mode{background:#efe4cf url('chooser-bg.webp?v=2') center center / cover no-repeat fixed}
+.choose-back{width:clamp(76px,7.5vw,112px);top:clamp(10px,1.8vw,20px);left:clamp(10px,1.8vw,20px)}
+.studio-main{padding-top:92px}
+@media(max-width:640px){
+  .studio-main{padding-top:62px}
+  .choose-screen{padding:48px 0 18px}
+  .choose-back{width:64px;top:10px;left:10px}
+}

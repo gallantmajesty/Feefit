@@ -93,13 +93,17 @@
     var resultsPage = v === 'results' || v === 'plan' || v === 'coach' || v === 'method';
     var homePanel = $('view-home'), dashPanel = $('view-dashboard');
     document.body.classList.toggle('choose-mode', home);
+    var paperBack = $('paper-back');
+    if (paperBack) {
+      var backHref = home ? '/' : (form || scam) ? '#home' : '#dashboard';
+      paperBack.setAttribute('href', backHref);
+      paperBack.setAttribute('aria-label', home ? 'Back to FeeFit home' : (form || scam) ? 'Back to choose a tool' : 'Back to place and budget');
+    }
     if (homePanel) homePanel.hidden = !home;
     if (dashPanel) dashPanel.hidden = !(form || resultsPage);
     var fg = $('first-grid'), rc = $('results-card'), whyCard = document.querySelector('.why-card');
     if (fg) fg.hidden = !form;
     if (whyCard) whyCard.hidden = !form;
-    var dashBack = $('dash-back');
-    if (dashBack) dashBack.hidden = !form;
     if (rc) rc.hidden = !resultsPage;
     var planPanel = document.querySelector('[data-view-panel="plan"]');
     if (planPanel) planPanel.hidden = !resultsPage;

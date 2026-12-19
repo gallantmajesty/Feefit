@@ -17,12 +17,13 @@
 <body>
   <a class="skip-link" href="#studio-main">Skip to studio</a>
 
+  <a class="choose-back" id="paper-back" href="/" aria-label="Back to FeeFit home">
+    <img src="back-button.png" alt="" width="929" height="369" draggable="false">
+  </a>
+
   <main id="studio-main" class="studio-main">
     <!-- start: choose a tool (two torn-paper options) -->
     <section class="studio-view choose-screen" id="view-home" data-view-panel="home" aria-label="Choose a tool">
-      <a class="choose-back" href="/" aria-label="Back to FeeFit home">
-        <img src="back-button.png" alt="" width="1600" height="1600" draggable="false">
-      </a>
       <div class="choose-grid">
         <button class="choose-tile" type="button" id="choose-coaching" aria-label="Open Coaching Finder">
           <img src="coaching-finder.png" alt="Coaching Finder" width="1458" height="1458" draggable="false">
@@ -34,7 +35,6 @@
     </section>
 
     <section class="studio-view" id="view-dashboard" data-view-panel="dashboard" aria-label="Coaching Finder" hidden>
-      <a class="text-btn studio-back" id="dash-back" href="#home">← Back</a>
 
       <!-- PAGE 1: place + budget + what for -->
       <div class="first-grid" id="first-grid">
@@ -91,8 +91,6 @@
       <article class="paper-card results-card" id="results-card" aria-labelledby="results-title" hidden>
         <div class="results-head">
           <div>
-            <button class="text-btn back-btn" type="button" id="back-to-home">← Change place or budget</button>
-            <a class="text-btn" href="#home">All tools</a>
             <h2 id="results-title" class="results-title">Centres near <span id="result-place-label">—</span></h2>
             <p class="results-sub"><strong id="result-count">No place searched yet</strong> <span id="result-source" class="result-source"></span></p>
           </div>
@@ -235,7 +233,6 @@
     <!-- SCAM FINDER: student ticks + pasted offer -> AI warning-sign analysis; never declares a centre a scam -->
     <section class="studio-view" id="view-scam" data-view-panel="scam" aria-labelledby="scam-title" hidden>
       <article class="paper-card">
-        <a class="text-btn studio-back" href="#home">← Back</a>
         <h2 id="scam-title" class="sr-only">Scam Finder</h2>
         <div class="scam-grid">
           <div class="scam-col">
