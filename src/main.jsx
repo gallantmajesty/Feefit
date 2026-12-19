@@ -72,7 +72,7 @@ if (veilEl) {
   createRoot(veilEl).render(
     <VeilBoundary>
       <DitherVeil
-        src="hero-veil-src.jpg"
+        src="hero-collage.png"
         fit="contain"
         pattern="floyd"
         palette="duotone"
@@ -88,7 +88,7 @@ if (veilEl) {
         rimColor="#8b5a2b"
         rim={0.3}
         reverse={false}
-        wander
+        wander={false}
         clickBurst
         className="hero-veil-canvas"
       />

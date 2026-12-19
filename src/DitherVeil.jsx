@@ -54,6 +54,8 @@ const measureEdge = (context, image) => {
   const size = 32;
   context.canvas.width = size;
   context.canvas.height = size;
+  context.fillStyle = '#ffffff';
+  context.fillRect(0, 0, size, size);
   context.drawImage(image, 0, 0, size, size);
   const data = context.getImageData(0, 0, size, size).data;
   const sum = [0, 0, 0];
@@ -337,11 +339,13 @@ void main() {
 
   vec2 sampleUv = imageUv(cellUv);
   float framed = within(sampleUv);
+  vec4 cellTex = textureLod(tImage, sampleUv, uLod);
+  float cellAlpha = cellTex.a * framed;
   vec3 level;
   if (uPattern == 3) {
     level = texelFetch(tDiffused, ivec2(cell), 0).rgb;
   } else {
-    vec3 c = mix(uMatte, textureLod(tImage, sampleUv, uLod).rgb, framed);
+    vec3 c = mix(uMatte, cellTex.rgb, framed);
     float t = uPattern == 1 ? blueNoise(cell) : (uPattern == 2 ? engraving(cell) : bayer(cell));
     level = quantize(toned(c), t);
   }
@@ -349,7 +353,9 @@ void main() {
   vec3 color = mix(uInk, mix(uInk, uPaper, level), max(framed, uKey));
   vec3 backdrop = mix(uInk, uPaper, toned(uMatte));
   vec2 photoUv = imageUv(vUv);
-  vec3 raw = texture(tImage, photoUv).rgb;
+  vec4 rawTex = texture(tImage, photoUv);
+  float photoAlpha = rawTex.a * within(photoUv);
+  vec3 raw = rawTex.rgb;
   float plain = uKey * (1.0 - smoothstep(0.05, 0.22, distance(raw, uMatte)));
   vec3 photo = mix(mix(uInk, backdrop, uKey), mix(raw, backdrop, plain), within(photoUv));
 
@@ -358,13 +364,12 @@ void main() {
   float shown = mix(mask, 1.0 - mask, uReverse);
   float order = bayer(cell.yx);
   float low = order * (1.0 - uRim);
-  color = mix(color, uRimColor, step(low, shown) * step(0.001, uRim));
-  color = mix(color, photo, step(low + uRim, shown));
-
-  vec2 aspect = vec2(uResolution.x / uResolution.y, 1.0);
-  float spread = length((cellUv - 0.5) * aspect) / length(aspect * 0.5);
-  float appear = step(spread * 0.72 + bayer(cell + vec2(3.0, 5.0)) * 0.28, uIntro * 1.001);
-  fragColor = vec4(mix(uInk, color, appear), 1.0);
+  float rimStep = step(low, shown) * step(0.001, uRim);
+  float photoStep = step(low + uRim, shown);
+  color = mix(color, uRimColor, rimStep);
+  color = mix(color, photo, photoStep);
+  float alpha = mix(cellAlpha, photoAlpha, photoStep);
+  fragColor = vec4(color, alpha * uIntro);
 }
 `;
 
@@ -422,7 +427,12 @@ const DitherVeil = ({
     if (!container) return undefined;
 
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const renderer = new Renderer({ dpr: Math.min(window.devicePixelRatio || 1, 2), alpha: false, antialias: false });
+    const renderer = new Renderer({
+      dpr: Math.min(window.devicePixelRatio || 1, 2),
+      alpha: true,
+      premultipliedAlpha: false,
+      antialias: false
+    });
     const gl = renderer.gl;
     const canvas = gl.canvas;
     canvas.style.display = 'block';
@@ -580,8 +590,7 @@ const DitherVeil = ({
       sampler.height = rows;
       samplerContext.imageSmoothingEnabled = true;
       samplerContext.imageSmoothingQuality = 'high';
-      const [mr, mg, mb] = viewUniforms.uMatte.value;
-      samplerContext.fillStyle = `rgb(${mr * 255}, ${mg * 255}, ${mb * 255})`;
+      samplerContext.fillStyle = '#ffffff';
       samplerContext.fillRect(0, 0, cols, rows);
       const sx = (0.5 - 0.5 * cx) * iw;
       const sy = (0.5 - 0.5 * cy) * ih;
@@ -724,7 +733,7 @@ const DitherVeil = ({
       viewUniforms.uBrightness.value = s.brightness;
       viewUniforms.uReverse.value = s.reverse ? 1 : 0;
       const intro = image ? Math.min(1, (now - introStart) / INTRO_MS) : 0;
-      viewUniforms.uIntro.value = 1 - Math.pow(1 - intro, 2);
+      viewUniforms.uIntro.value = intro * intro * (3 - 2 * intro);
       renderer.render({ scene: viewMesh });
 
       const busy =
