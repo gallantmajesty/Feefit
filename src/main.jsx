@@ -79,7 +79,7 @@ if (veilEl) {
         pixelSize={2}
         levels={2}
         inkColor="#5b3a22"
-        paperColor="#ffffff"
+        paperColor="#f6f2e9"
         contrast={1.15}
         brightness={0}
         revealRadius={200}

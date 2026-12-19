@@ -17,35 +17,21 @@
 <body>
   <a class="skip-link" href="#studio-main">Skip to studio</a>
 
-  <header class="studio-top">
-    <div class="studio-top-inner">
-      <a class="brand" href="/" aria-label="FeeFit home">
-        <img class="brand-logo" src="logo-mark.png" alt="" width="40" height="40">
-        <span>FeeFit <span class="studio-tag">Studio</span></span>
-      </a>
-      <span id="shortlist-pill" class="status-pill">0 shortlisted</span>
-      <a class="text-btn" href="/">Back to site</a>
-    </div>
-  </header>
-
   <main id="studio-main" class="studio-main">
-    <h1 id="dash-title" class="studio-h1">Coaching near you, within your budget.</h1>
+    <!-- start: choose a tool (two torn-paper options) -->
+    <section class="studio-view choose-screen" id="view-home" data-view-panel="home" aria-label="Choose a tool">
+      <div class="choose-grid">
+        <button class="choose-tile" type="button" id="choose-coaching" aria-label="Open Coaching Finder">
+          <img src="coaching-finder.png" alt="Coaching Finder" width="1458" height="1458" draggable="false">
+        </button>
+        <button class="choose-tile" type="button" id="choose-scam" aria-label="Open Scam Finder">
+          <img src="scam-finder.png" alt="Scam Finder" width="1462" height="1462" draggable="false">
+        </button>
+      </div>
+    </section>
 
-    <!-- the two tools -->
-    <nav class="tool-tabs" role="tablist" aria-label="Studio tools">
-      <button class="tool-tab is-active" type="button" role="tab" aria-selected="true" id="mode-school-btn">
-        <span class="tool-tab-kicker">Tool 01</span>
-        <strong>Coaching Finder</strong>
-        <span>Find centres near you</span>
-      </button>
-      <button class="tool-tab" type="button" role="tab" aria-selected="false" id="mode-scam-btn">
-        <span class="tool-tab-kicker">Tool 02 · AI</span>
-        <strong>Scam Finder</strong>
-        <span>Check an offer before you pay</span>
-      </button>
-    </nav>
-
-    <section class="studio-view" id="view-dashboard" data-view-panel="dashboard" aria-label="Coaching Finder">
+    <section class="studio-view" id="view-dashboard" data-view-panel="dashboard" aria-label="Coaching Finder" hidden>
+      <a class="text-btn studio-back" href="#home">← Back</a>
 
       <!-- PAGE 1: place + budget + what for -->
       <div class="first-grid" id="first-grid">
@@ -103,6 +89,7 @@
         <div class="results-head">
           <div>
             <button class="text-btn back-btn" type="button" id="back-to-home">← Change place or budget</button>
+            <a class="text-btn" href="#home">All tools</a>
             <h2 id="results-title" class="results-title">Centres near <span id="result-place-label">—</span></h2>
             <p class="results-sub"><strong id="result-count">No place searched yet</strong> <span id="result-source" class="result-source"></span></p>
           </div>
@@ -245,6 +232,7 @@
     <!-- SCAM FINDER: student ticks + pasted offer -> AI warning-sign analysis; never declares a centre a scam -->
     <section class="studio-view" id="view-scam" data-view-panel="scam" aria-labelledby="scam-title" hidden>
       <article class="paper-card">
+        <a class="text-btn studio-back" href="#home">← Back</a>
         <h2 id="scam-title" class="sr-only">Scam Finder</h2>
         <div class="scam-grid">
           <div class="scam-col">
@@ -287,16 +275,6 @@
       </article>
     </section>
   </main>
-
-  <footer class="site-footer studio-footer">
-    <div class="footer-inner">
-      <div class="footer-brand">
-        <img class="brand-logo small" src="logo-mark.png" alt="" width="34" height="34">
-        <div><strong>FeeFit Studio</strong><p>Find coaching near you. Spend on purpose.</p></div>
-      </div>
-      <div class="footer-meta"><span>ATLAS Hackathon 2026 · EC1</span><span>Locations · OpenStreetMap (ODbL)</span><span>No sign-in · stays in this browser</span><a href="/">Landing page</a></div>
-    </div>
-  </footer>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="demo-centres.js"></script>

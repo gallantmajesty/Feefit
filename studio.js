@@ -84,15 +84,19 @@
     if (h1) h1.textContent = scam ? 'Check a coaching offer before you pay.' : 'Coaching near you, within your budget.';
   }
   function showView(v) {
-    // #dashboard = finder start (place + budget + what for);
+    // #home = chooser (two image tiles); #dashboard = finder form (place + budget + what for);
     // #results = finder page 2 (map + centres + your month + AI helper);
     // #scam = Scam Finder; #plan = results scrolled to "your month".
-    var home = v === 'dashboard';
+    var home = v === 'home';
+    var form = v === 'dashboard';
     var scam = v === 'scam';
-    var resultsPage = !home && !scam;
+    var resultsPage = v === 'results' || v === 'plan' || v === 'coach' || v === 'method';
+    var homePanel = $('view-home'), dashPanel = $('view-dashboard');
+    if (homePanel) homePanel.hidden = !home;
+    if (dashPanel) dashPanel.hidden = !(form || resultsPage);
     var fg = $('first-grid'), rc = $('results-card'), whyCard = document.querySelector('.why-card');
-    if (fg) fg.hidden = !home;
-    if (whyCard) whyCard.hidden = !home;
+    if (fg) fg.hidden = !form;
+    if (whyCard) whyCard.hidden = !form;
     if (rc) rc.hidden = !resultsPage;
     var planPanel = document.querySelector('[data-view-panel="plan"]');
     if (planPanel) planPanel.hidden = !resultsPage;
@@ -135,10 +139,20 @@
     if (state.place) goResultsPage();
     else { setStatus('Pick a place first — type your area or tap a city chip.'); $('place-input').focus(); }
   });
+  function bindChoose(id, view) {
+    var b = $(id);
+    if (b) b.addEventListener('click', function () {
+      if (location.hash === '#' + view) showView(view);
+      else location.hash = view;
+    });
+  }
+  bindChoose('choose-coaching', 'dashboard');
+  bindChoose('choose-scam', 'scam');
   function route() {
-    var h = (location.hash || '#dashboard').replace('#', '');
+    var h = (location.hash || '#home').replace('#', '');
     if (h === 'coach') h = 'plan';
-    showView(['dashboard', 'results', 'plan', 'method', 'scam'].indexOf(h) > -1 ? h : 'dashboard');
+    if (!h) h = 'home';
+    showView(['home', 'dashboard', 'results', 'plan', 'method', 'scam'].indexOf(h) > -1 ? h : 'home');
   }
   window.addEventListener('hashchange', route);
 
@@ -147,7 +161,8 @@
   function showError(html) { var b = $('result-error'); b.innerHTML = html; b.hidden = false; }
   function hideError() { $('result-error').hidden = true; }
   function updateShortlistPill() {
-    $('shortlist-pill').textContent = shortlist.length + (shortlist.length === 1 ? ' shortlisted' : ' shortlisted');
+    var pill = $('shortlist-pill');
+    if (pill) pill.textContent = shortlist.length + (shortlist.length === 1 ? ' shortlisted' : ' shortlisted');
   }
 
   /* ---------- live map (Leaflet + OSM tiles, numbered centre pins) ---------- */
