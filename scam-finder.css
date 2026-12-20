@@ -380,3 +380,111 @@
   #view-scam .sf-desk{box-shadow:none;background:#fff}
   #view-scam .sf-press-btn,#view-scam .sf-cta,#view-scam .sf-auto-pill,#view-scam .sf-privacy-line{display:none!important}
 }
+
+/* =====================================================================
+   PAPER-MORPHISM UPGRADE
+   Flat cut paper and ink lines instead of soft "clay" shadows.
+   Every rule stays scoped to #view-scam.
+   ===================================================================== */
+#view-scam{
+  --sf-desk:transparent;
+  --sf-sheet:#f7f1e2;
+  --sf-sheet-hi:#fbf7ec;
+  --sf-sheet-lo:#f0e8d6;
+  --sf-well:#f3ecda;
+  --sf-line:rgba(74,56,32,.34);
+  --sf-line-strong:rgba(74,56,32,.6);
+  --sf-out:2.5px 3px 0 rgba(58,42,22,.26);
+  --sf-out-sm:1.5px 2px 0 rgba(58,42,22,.24);
+  --sf-out-xs:1px 1.5px 0 rgba(58,42,22,.22);
+  --sf-in:inset 0 0 0 1.2px var(--sf-line);
+  --sf-in-sm:inset 0 0 0 1.2px var(--sf-line);
+}
+
+/* the desk is the page paper itself: no cushion, no round corners */
+#view-scam .sf-desk{background:transparent;background-image:none;box-shadow:none;border-radius:0;padding:0;gap:clamp(22px,2.6vw,36px)}
+#view-scam .sf-sheet{border-radius:3px;border:1.5px solid var(--sf-line-strong);box-shadow:var(--sf-out);background-image:var(--sf-noise),linear-gradient(180deg,#fbf7ec,#f4eddc);padding:clamp(16px,1.8vw,24px)}
+#view-scam .sf-sheet-form{transform:rotate(-.45deg)}
+#view-scam .sf-sheet-board{transform:rotate(.35deg)}
+#view-scam .sf-sheet-form::before,#view-scam .sf-sheet-board::before{border-radius:2px;background-color:#e9dfc8;background-image:var(--sf-noise);border:1.3px solid var(--sf-line);box-shadow:1.5px 2px 0 rgba(58,42,22,.14)}
+#view-scam .sf-sheet-form::before{transform:rotate(-1.4deg)}
+#view-scam .sf-sheet-board::before{transform:rotate(1.2deg)}
+#view-scam .sf-num-tag{width:30px;height:30px;border-radius:2px;background:transparent;background-image:none;box-shadow:none;border:1.8px solid var(--sf-ink);transform:rotate(-3deg);font-size:.95rem}
+#view-scam .sf-num-tag-ink{border-color:var(--sf-red);color:var(--sf-red);box-shadow:none}
+#view-scam .sf-live-pill{border-radius:2px;background:#f7f1e2;box-shadow:none;border:1.3px solid var(--sf-line-strong)}
+#view-scam .sf-kicker{border-radius:2px;box-shadow:none;border-width:2px;background:#fbf7ec}
+
+/* wells: inset paper with an ink edge, not a soft dent */
+#view-scam .sf-well{border-radius:2px;box-shadow:var(--sf-in)}
+#view-scam .sf-offer{padding:14px 16px 4px}
+#view-scam .sf-well-input input{height:44px}
+
+/* buttons: cut paper tags with hard shadows */
+#view-scam .sf-press-btn,#view-scam .sf-btn-sm{border-radius:2px;box-shadow:var(--sf-out-xs);border:1.3px solid var(--sf-line-strong)}
+#view-scam .sf-press-btn:active{box-shadow:none;transform:translate(1px,1px)}
+#view-scam .sf-cta{border-radius:3px;box-shadow:3px 3px 0 rgba(58,42,22,.35);border:1.6px solid #6f2116}
+#view-scam .sf-cta:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 rgba(58,42,22,.35)}
+#view-scam .sf-cta:active{box-shadow:1px 1px 0 rgba(58,42,22,.35);transform:translate(1px,1px)}
+#view-scam .sf-found-tag{border-radius:2px;border:1.2px solid currentColor;background:transparent;box-shadow:none}
+#view-scam .sf-stamp{border-radius:2px;box-shadow:none}
+#view-scam .sf-stamp-lg{border-radius:2px}
+#view-scam .sf-stamp-xl{border-radius:3px;box-shadow:none}
+#view-scam .sf-flag{border-radius:2px;border:1.3px solid var(--sf-line-strong);box-shadow:var(--sf-out-xs)}
+#view-scam .sf-flag[aria-pressed="true"]{box-shadow:none;transform:translate(1px,1px);border-color:var(--sf-red)}
+#view-scam .sf-idle-card,#view-scam .sf-idle-step{border-radius:2px;border:1.3px solid var(--sf-line-strong);box-shadow:var(--sf-out-xs)}
+#view-scam .sf-idle-stamp{box-shadow:none;border-width:2px;border-radius:2px;transform:rotate(-8deg)}
+#view-scam .sf-idle-n{border-radius:2px;box-shadow:none;border:1.4px solid currentColor}
+#view-scam .sf-signal-quote{border-radius:2px;border:1.2px solid var(--sf-line);box-shadow:none}
+#view-scam .sf-green-row{border-radius:2px;border:1.2px dashed var(--sf-line-strong);box-shadow:none}
+#view-scam .sf-green-chip{border-radius:2px;border:1.2px solid var(--sf-line);box-shadow:none}
+#view-scam .sf-claim{border-radius:2px;border:1.2px solid var(--sf-line);box-shadow:var(--sf-out-xs)}
+#view-scam .sf-claim-kind{border-radius:2px}
+#view-scam .sf-fee-found-tag{border-radius:2px;border:1.2px solid var(--sf-line);box-shadow:none}
+#view-scam .sf-type-chip{border-radius:2px;box-shadow:none}
+#view-scam .sf-sev-tag{border-radius:2px}
+#view-scam .sf-verify-badge{border-radius:2px;box-shadow:none}
+#view-scam .sf-stage{border-radius:2px;box-shadow:none;border:1.2px solid var(--sf-line)}
+#view-scam .sf-progress-track{border-radius:2px;box-shadow:none;border:1.2px solid var(--sf-line)}
+#view-scam .sf-progress-fill{border-radius:0}
+
+/* ---------- upload box (cut paper slip) ---------- */
+#view-scam .sf-upload{display:flex;align-items:center;gap:12px;margin-top:14px;padding:12px 14px;cursor:pointer;background:#fbf7ec;border:1.6px dashed var(--sf-line-strong);border-radius:2px;transition:background-color .15s ease,border-color .15s ease}
+#view-scam .sf-upload:hover,#view-scam .sf-upload.is-over{background:#f3e9d2;border-color:var(--sf-red)}
+#view-scam .sf-upload-ico{flex:none;width:34px;height:34px;display:grid;place-items:center;font:700 1.3rem/1 var(--mono,'Courier New',monospace);color:var(--sf-red);border:1.8px solid var(--sf-red);border-radius:2px;transform:rotate(-3deg);background:transparent}
+#view-scam .sf-upload-text{display:flex;flex-direction:column;gap:2px;min-width:0}
+#view-scam .sf-upload-text b{font:650 .9rem var(--serif,'Shine Typewriter','Courier New',monospace);color:var(--sf-ink)}
+#view-scam .sf-upload-text em{font-style:normal;font-size:.72rem;color:var(--sf-muted)}
+#view-scam .sf-file-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}
+#view-scam .sf-file-chip{display:inline-flex;align-items:center;gap:7px;max-width:100%;padding:4px 6px 4px 4px;background:#fbf7ec;border:1.3px solid var(--sf-line-strong);border-radius:2px;box-shadow:var(--sf-out-xs);font-size:.74rem;color:var(--sf-ink)}
+#view-scam .sf-file-chip img{width:34px;height:34px;object-fit:cover;border-radius:1px;border:1px solid var(--sf-line)}
+#view-scam .sf-file-ico{width:34px;height:34px;display:grid;place-items:center;font:700 9px var(--mono,'Courier New',monospace);letter-spacing:.06em;color:var(--sf-red);border:1.3px solid var(--sf-line-strong);border-radius:1px}
+#view-scam .sf-file-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:170px}
+#view-scam .sf-file-rm{flex:none;width:22px;height:22px;display:grid;place-items:center;border:0;background:transparent;color:var(--sf-red);font:700 1.1rem/1 var(--mono,'Courier New',monospace);cursor:pointer;border-radius:2px}
+#view-scam .sf-file-rm:hover{background:rgba(178,58,42,.12)}
+#view-scam .sf-file-note{display:block;min-height:1.1em;margin-top:6px;font-size:.72rem;color:var(--sf-muted)}
+
+/* ---------- the boy at the desk (scan scene) ---------- */
+#view-scam .sf-scene{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:end;margin:0 0 14px;padding:12px 12px 8px;background:#fbf7ec;border:1.5px dashed var(--sf-line-strong);border-radius:2px}
+#view-scam .sf-scene[hidden]{display:none}
+#view-scam .sf-boy{position:relative;width:auto;height:auto;flex:none;display:block;margin:0}
+#view-scam .sf-boy .rd-boy-svg{width:188px;height:auto;filter:drop-shadow(2px 3px 0 rgba(58,42,22,.16))}
+#view-scam .sf-scene-thrown{display:flex;flex-direction:column;gap:6px;align-items:flex-start;justify-content:flex-end;min-height:110px;min-width:0}
+#view-scam .sf-note{display:inline-block;max-width:100%;padding:6px 10px;font:600 .74rem/1.35 var(--sans,'Mom Typewriter',monospace);color:var(--sf-ink);background:#fffdf6;border:1.3px solid var(--sf-line-strong);border-left:4px solid var(--sf-ink);border-radius:1px;box-shadow:var(--sf-out-xs);opacity:0;transform:translate(26px,14px) rotate(3deg)}
+#view-scam .sf-note.is-in{opacity:1;transform:rotate(-.8deg);transition:opacity .28s ease,transform .34s cubic-bezier(.2,.9,.3,1.1)}
+#view-scam .sf-note:nth-child(2n).is-in{transform:rotate(.7deg)}
+#view-scam .sf-note.is-warn{border-left-color:var(--sf-red);color:var(--sf-red-deep)}
+#view-scam .sf-note.is-web{border-left-color:var(--sf-blue)}
+#view-scam .sf-scene-caption{grid-column:1/-1;display:block;font:600 .72rem var(--mono,'Courier New',monospace);letter-spacing:.05em;color:var(--sf-ink-soft);border-top:1.2px dashed var(--sf-line);padding-top:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#view-scam .sf-sheet-board.is-scanning{border-color:var(--sf-red)}
+@media (max-width:640px){
+  #view-scam .sf-sheet-form,#view-scam .sf-sheet-board{transform:none}
+  #view-scam .sf-scene{grid-template-columns:1fr}
+  #view-scam .sf-boy{justify-self:end}
+  #view-scam .sf-boy .rd-boy-svg{width:160px}
+}
+@media (prefers-reduced-motion:reduce){
+  #view-scam .sf-note{opacity:1;transform:none;transition:none}
+}
+
+#view-scam .sf-web-card .sf-map-match{flex-wrap:wrap}
+#view-scam .sf-web-card .sf-map-match small{overflow-wrap:anywhere;word-break:break-word}

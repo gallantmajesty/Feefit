@@ -653,4 +653,12 @@ export async function runResearch(input, emit, ctx = {}) {
   return { ok: !!report, elapsedMs, stats };
 }
 
+/* ---------- simple web research about one named centre (used by Scam Finder) ---------- */
+export async function webResearchAbout(name, place) {
+  const clean = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 100);
+  if (!clean) return { sources: [], stats: { pages: 0, searches: 0 }, engine: '' };
+  const res = await researchCentre({ id: 'scam', name: clean, website: '' }, { name: place || '' }, () => {}, { cancelled: () => false });
+  return { sources: res.sources || [], stats: res.stats || {}, engine: res.engine || '' };
+}
+
 export const _test = { parseSearx, parseJsonLoose, normText, pickResultUrls, providerSummary };

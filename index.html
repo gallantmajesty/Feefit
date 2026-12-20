@@ -7,6 +7,8 @@
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="favicon.png">
 <link rel="stylesheet" href="./fade-boot.css">
+<link rel="stylesheet" href="./landing-pages.css">
+<link rel="preload" as="image" href="chooser-bg.webp" type="image/webp">
 <meta name="description" content="Find real coaching centres near you on a live map, plan your coaching budget, and let AI flag scam warning signs in coaching offers with FeeFit." />
 <style>
 @font-face{font-family:'Shine Typewriter';src:url('fonts/shine-typewriter.ttf') format('truetype');font-weight:100 900;font-style:normal;font-display:swap}
@@ -201,13 +203,13 @@ nav.open a:hover{color:var(--red);background:#f3ecd9}
 nav.open .menu-cta{margin:12px 16px 8px;height:50px;padding:0 18px;justify-content:center;gap:12px;display:flex;align-items:center;border-bottom:0;color:#fffdf2;background:var(--ink)}
 nav.open .menu-cta:hover{color:#fffdf2;background:#000}
 /* hero: title copy left, collage right corner */
-.hero-grid{display:grid;grid-template-columns:minmax(0,1.18fr) minmax(0,.82fr);align-items:center;gap:clamp(16px,2.4vw,40px);padding:clamp(22px,2.6vw,40px) 0 clamp(30px,3vw,46px);position:relative}
-.hero-copy{display:flex;flex-direction:column;align-items:flex-start;text-align:left;min-width:0}
+.hero-grid{display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);align-items:start;gap:clamp(16px,2.4vw,40px);padding:clamp(22px,2.6vw,40px) 0 clamp(30px,3vw,46px);position:relative}
+.hero-copy{display:flex;flex-direction:column;align-items:flex-start;text-align:left;min-width:0;padding-top:clamp(10px,1.4vw,22px)}
 .hero-title{margin:0;display:flex;flex-direction:column;align-items:flex-start;text-align:left;font:850 clamp(30px,4.2vw,60px)/1.05 var(--serif);letter-spacing:-.02em;word-spacing:-.07em;color:var(--ink);white-space:nowrap}
 .hero-title span{display:block;color:inherit;font-style:normal;font-weight:inherit}
 .hero-title .hl{color:var(--red);font-weight:inherit}
 .hero-title .dot{color:var(--ink);font-weight:inherit;margin-left:-.12em}
-.thumb{position:relative;width:100%;max-width:500px;margin-left:auto}
+.thumb{position:relative;width:100%;max-width:660px;margin-left:auto;margin-top:clamp(-46px,-3.2vw,-18px)}
 .thumb-img{display:block;width:100%;height:auto;filter:drop-shadow(0 14px 22px rgba(32,30,26,.28));pointer-events:none;user-select:none}
 .thumb-veil{aspect-ratio:786/808;filter:none;pointer-events:auto;cursor:crosshair}
 .thumb-fallback{display:block;width:100%;height:100%;object-fit:contain}
@@ -221,6 +223,7 @@ nav.open .menu-cta:hover{color:#fffdf2;background:#000}
 .hero-grid{grid-template-columns:1fr;gap:16px}
 .hero-title{font-size:clamp(32px,10vw,64px);white-space:normal}
 .thumb{max-width:min(86%,420px);margin:0 auto}
+.hero-copy{padding-top:0}
 .hero-below{margin-top:14px}
 }
 @media(max-width:500px){
@@ -228,19 +231,42 @@ nav.open .menu-cta:hover{color:#fffdf2;background:#000}
 .hero-below .actions{gap:18px;flex-wrap:wrap;justify-content:flex-start}
 .hero-below .assurance{font-size:11px;margin-top:17px}
 }
+/* PAGE 1 only paper: chooser-bg sits at the top of the page and scrolls away with it (not fixed).
+   The tiled cream paper lives on <html>, so it shows below Page 1 (pages 5-7); pages 2-4 sit on the coffee sheet. */
+html{background:#f3e7cf url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='900'%3E%3Cfilter id='a'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.008 .011' numOctaves='4' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .74  0 0 0 0 .60  0 0 0 0 .40  0 0 0 .55 0'/%3E%3C/filter%3E%3Cfilter id='b'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='2' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .70  0 0 0 0 .57  0 0 0 0 .38  0 0 0 .10 0'/%3E%3C/filter%3E%3Crect width='900' height='900' filter='url(%23a)'/%3E%3Crect width='900' height='900' filter='url(%23b)'/%3E%3C/svg%3E") center top/900px 900px repeat;min-height:100%}
+body{background:url('chooser-bg.webp') center top/100% max(56.25vw,100vh) no-repeat scroll;margin:0}
+.hero{background:transparent}
+/* torn-paper sheet behind the hero headline */
+.hero-sheet{position:relative;isolation:isolate;width:100%;max-width:100%;margin-left:0;padding:clamp(26px,3vw,44px) clamp(22px,2.8vw,44px) clamp(30px,3.4vw,48px);background:url('hero-paper.webp') center/100% 100% no-repeat;filter:drop-shadow(0 10px 14px rgba(32,30,26,.26));transform:rotate(-.5deg)}
+/* hero headline: bigger + bolder */
+.hero-title{font-weight:900;font-size:clamp(34px,4.7vw,68px);letter-spacing:-.03em}
+@media(max-width:800px){.hero-title{font-size:clamp(32px,10vw,64px)}}
+/* hero left column aligned to the top of the collage; collage nudged up without overlapping the header */
+.hero-copy{padding-top:0}
+.thumb{margin-top:clamp(-24px,-1.8vw,-10px)}
+/* hero headline as live text over the paper + flux lines */
+.hero-title{font:900 clamp(30px,3.9vw,56px)/1.05 var(--serif);letter-spacing:-.03em;word-spacing:-.05em;margin:0;white-space:normal}
+@media(max-width:800px){.hero-title{font-size:clamp(32px,10vw,60px)}}
+.hero-lede{margin:20px 0 0;max-width:470px;font:600 clamp(17px,1.55vw,21px)/1.45 var(--serif);letter-spacing:-.01em;color:var(--ink)}
+.hero-lede b{font-weight:700;color:var(--red)}
+.hero-lede .mark{position:relative;isolation:isolate;white-space:nowrap}
+.hero-lede .mark:before{content:'';position:absolute;inset:54% -4px 6% -4px;z-index:-1;background:#efc558d9;transform:rotate(-1.2deg);clip-path:polygon(0 12%,28% 2%,68% 9%,100% 0,99% 45%,100% 88%,72% 96%,30% 100%,0 92%,2% 50%)}
+/* FluxLines layer: fixed full-viewport, above the paper bg (body) and below all content (#top); clicks pass through */
+#flux-bg{position:fixed;inset:0;z-index:0;pointer-events:none}
+#top{position:relative;z-index:1}
 </style>
 </head>
 <body>
 <!--
   LANDING PAGE MAP - one file, 7 blocks in order. Search for "PAGE N:" to jump.
   PAGE 1  Header + Hero          header + section.hero
-  PAGE 2  Budget ticket          section#ticket
-  PAGE 3  How it works           section#how
-  PAGE 4  Honest data            section#data
-  PAGE 5  Studio preview         section#studio
-  PAGE 6  FAQ                    section#faq
-  PAGE 7  Closing call + Footer  section.last + footer
+  PAGE 2  How it works           section#how
+  PAGE 3  Honest data            section#data
+  PAGE 4  Studio preview         section#studio
+  PAGE 5  FAQ                    section#faq
+  PAGE 6  Closing call + Footer  section.last + footer
 -->
+<div id="flux-bg" aria-hidden="true"></div>
 <div id="top">
 <a class="skip" href="#how">Skip to how it works</a>
 
@@ -252,7 +278,7 @@ nav.open .menu-cta:hover{color:#fffdf2;background:#000}
 </a>
 <nav id="navlist">
 <a href="#how">How it works</a>
-<a href="studio#scam">Scam Finder</a>
+<a href="#data">Scam Finder <span style="font-size:.68em;opacity:.75;border:1px solid currentColor;padding:1px 4px;margin-left:3px;border-radius:2px">SOON</span></a>
 <a href="#data">Honest data</a>
 <a href="#faq">FAQ</a>
 <a class="btn dark menu-cta" href="studio">Start checking <svg class="arrow" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M13 7h6l-5 5 7 7M19 18v-6l-5-5-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
@@ -265,10 +291,11 @@ nav.open .menu-cta:hover{color:#fffdf2;background:#000}
 <section class="hero">
 <div class="wrap hero-grid">
 <div class="hero-copy">
-<div class="page-tag">Page 1</div>
+<div class="hero-sheet">
 <h1 class="hero-title"><span>Coaching that fits</span> <span>your <b class="hl">budget</b><b class="dot">.</b></span></h1>
+<p class="hero-lede">Real centres. <b>Your fees.</b> <span class="mark">AI scam checks.</span></p>
+</div>
 <div class="hero-below">
-<p>Real centres. Your fees.<br/>AI scam checks.</p>
 <div class="actions">
 <a href="studio" class="btn">Fit my budget <svg class="arrow" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
 </div>
@@ -277,294 +304,194 @@ nav.open .menu-cta:hover{color:#fffdf2;background:#000}
 <div class="thumb">
 <div class="thumb-img thumb-veil" id="hero-veil" role="img" aria-label="Paper collage of a student, a Mumbai bus and a clock tower"></div>
 </div>
-</section>
-
-<!-- ================= PAGE 2: BUDGET TICKET ================= -->
-<section class="wrap ticket-wrap" id="ticket">
-<div class="page-tag">Page 2</div>
-<div class="ticket">
-<div class="ticket-main">
-<div class="ticket-head"><svg class="ticket" viewBox="0 0 24 24" width="25" height="25" aria-hidden="true"><path d="M4 14v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2M4 20h16M4 12h16M18 2h-10a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2M2 12h2M22 12h2M2 20h2M22 20h2M4 4h2M4 22h2M18 4h2M18 22h2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><h2>Budget ticket</h2><label class="try" for="money">Try it!</label></div>
-<div class="ticket-body">
-<label for="money">Money I get each month</label>
-<div class="amount"><span>₹</span><input id="money" type="text" inputmode="numeric" value="6000" placeholder="0" maxlength="6" aria-label="Monthly money"/><label for="money" aria-label="Edit amount"><svg class="pencil" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M17 3a1 1 0 0 1 .707.293l4.414 4.429a1 1 0 0 1 0 1.415l-1.414 1.415a1 1 0 0 1-1.415 0l-4.429-4.414a1 1 0 0 1 .293-.707zM12.586 11H12v-1h1.414zM18 18a1 1 0 0 1-1-1v-5.586l3.414 3.414v5.586a1 1 0 0 1-1 1zm-4-13v1.172L11.414 8H18zM15 7l-2-2M15 7l-2 2M11 11l-2 2M11 11l2-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></label></div>
-<input id="range" class="range" type="range" min="0" max="20000" step="100" value="6000" aria-label="Monthly money slider"/>
-</div></div>
-
-<div class="allocations" id="allocations">
-<div class="breakdown" id="breakdown"></div>
-<div class="bar" id="bar"></div>
-</div>
-
-<div class="stub">
-<div class="barcode"></div>
-<span id="stub">FF–006000</span>
-</div>
 </div>
 </section>
 
-<!-- ================= PAGE 3: HOW IT WORKS ================= -->
-<section class="wrap block" id="how">
-<div class="page-tag">Page 3</div>
-<div class="label"><i></i>How it works</div>
-<h2>Three honest steps.</h2>
-<div class="steps" id="steps"></div>
-</section>
+<!-- ================= PAGES 2–7: PAPER-MORPHISM UPGRADE (Page 1 untouched) ================= -->
+<div class="lp-pages" id="lp-pages">
 
-<!-- ================= PAGE 4: HONEST DATA ================= -->
-<section id="data">
-<div class="wrap block columns">
-<div>
-<div class="page-tag">Page 4</div>
-<div class="label"><i></i>Honest data</div>
-<h2>What is real.<br/>What is yours.</h2>
-</div>
-<div id="datacards"></div>
-</div>
-</section>
+  <!-- COFFEE-PAPER BAND: Pages 2-4 share one crumpled coffee sheet background (coffee-paper.webp) -->
+  <div class="lp-coffee" id="lp-coffee">
 
-<!-- ================= PAGE 5: STUDIO PREVIEW ================= -->
-<section class="wrap block" id="studio">
-<div class="page-tag">Page 5</div>
-<div class="label"><i></i>Studio preview</div>
-<h2>Two tools. One honest plan.</h2>
-<p>Coaching Finder shows what fits your month — try editing the example fees below. Scam Finder checks an offer before you pay. Your coaching cap comes from the <a href="#ticket">budget ticket</a>.</p>
-<div class="actions" style="margin:22px 0 6px">
-<a class="btn" href="studio">Open Coaching Finder <svg class="arrow" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
-<a class="btn dark" href="studio#scam">Open Scam Finder <svg class="arrow" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
-</div>
-<div class="demo">
-<div>
-<h3><svg class="mappin" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0"/><circle cx="12" cy="10" r="3" fill="currentColor"/></svg> Andheri, Mumbai</h3>
-<p>Monthly coaching cap</p>
-<strong id="cap">₹3,300</strong>
-<p id="cleft">₹2,700 left for travel, books and buffer.</p>
-</div>
-<div>
-<h3>Centres within 5 km</h3>
-<div id="examples"></div>
-</div>
-</div>
-</section>
+  <!-- PAGE 3: BROCHURE CLAIM VS FEEFIT REALITY + 4-STAMP PIPELINE -->
+  <section class="lp-sec" id="how" aria-labelledby="lp-how-h">
+    <div class="lp-wrap">
+      <h2 class="lp-h2" id="lp-how-h">Brochure hype vs. your real month.</h2>
+      <p class="lp-sub">No generic promises. Here is what students actually run into before paying a deposit.</p>
+      <div class="lp-vs-grid">
+        <article class="lp-vs-card lp-vs-bad">
+          <img class="lp-vs-img" src="typewriter-brochure.webp" width="2064" height="736" loading="lazy" decoding="async" alt="What brochures sell: &ldquo;?3,000/month*&rdquo; (GST and books hidden); &ldquo;100% guaranteed top rank&rdquo;; &ldquo;Pay full year cash today for 20% off&rdquo;; zero mention of daily auto or train cost">
+        </article>
+        <article class="lp-vs-card lp-vs-good">
+          <img class="lp-vs-img" src="typewriter-feefit.webp" width="2144" height="790" loading="lazy" decoding="async" alt="What FeeFit checks: real OpenStreetMap centres and contacts; auto vs bus vs train monthly travel math; live climate, air quality and terrain slope; offer red-flag scan before you pay anything">
+        </article>
+      </div>
+      <div class="lp-pipe" role="list" aria-label="How FeeFit works">
+        <div class="lp-pipe-step" role="listitem">
+          <img class="lp-pipe-img" src="typewriter-step01.webp" width="1408" height="626" loading="lazy" decoding="async" alt="Step 01, Write Enquiry: class, area, budget, subjects and goals on real paper.">
+        </div>
+        <div class="lp-pipe-step" role="listitem">
+          <img class="lp-pipe-img" src="typewriter-step02.webp" width="1313" height="605" loading="lazy" decoding="async" alt="Step 02, Live Research: maps, transit, climate, terrain and public web checks.">
+        </div>
+        <div class="lp-pipe-step" role="listitem">
+          <img class="lp-pipe-img" src="typewriter-step03.webp" width="1216" height="478" loading="lazy" decoding="async" alt="Step 03, Quick MCQ: pick your real priority in 25 seconds or skip.">
+        </div>
+        <div class="lp-pipe-step" role="listitem">
+          <img class="lp-pipe-img" src="typewriter-step04.webp" width="1260" height="562" loading="lazy" decoding="async" alt="Step 04, Visual Sheet: top 5 table, light-ink charts and Scam Finder.">
+        </div>
+      </div>
+    </div>
+  </section>
 
-<!-- ================= PAGE 6: FAQ ================= -->
-<section class="wrap block columns" id="faq">
-<div>
-<div class="page-tag">Page 6</div>
-<div class="label"><i></i>FAQ</div>
-<h2>Asked straight,<br/>answered straight.</h2>
-</div>
-<div id="faqitems"></div>
-</section>
+  <!-- PAGE 4: INTERACTIVE SCAM RED-FLAG DEMO -->
+  <section class="lp-sec" id="data" aria-labelledby="lp-scam-h">
+    <div class="lp-wrap">
+      <h2 class="lp-h2" id="lp-scam-h">Read the message before paying.</h2>
+      <p class="lp-sub">Try toggling between a pushy WhatsApp offer and a transparent fee sheet.</p>
+      <div class="lp-scam-grid">
+        <div class="lp-msg-slip">
+          <div class="lp-msg-tabs" role="group" aria-label="Example coaching messages">
+            <button type="button" class="lp-chip is-active" data-lp-sample="pushy">Pushy offer</button>
+            <button type="button" class="lp-chip" data-lp-sample="calm">Normal fee sheet</button>
+          </div>
+          <p class="lp-msg-quote" id="lp-scam-quote"></p>
+        </div>
+        <aside class="lp-scan-readout">
+          <span class="lp-scan-stamp" id="lp-scam-stamp">4 warning signs found</span>
+          <ul class="lp-flag-list" id="lp-flag-list"></ul>
+          <p class="lp-disclaimer">Warning signs only &mdash; FeeFit never declares a real centre fraudulent.</p>
+          <span class="lp-btn lp-btn-soon" aria-disabled="true">Scam Finder &middot; Coming Soon</span>
+        </aside>
+      </div>
+    </div>
+  </section>
 
-<!-- ================= PAGE 7: CLOSING CALL + FOOTER ================= -->
-<section class="last">
-<div class="page-tag">Page 7</div>
-<h2>Your money has a month.<br/>Spend it on purpose.</h2>
-<a href="#ticket" class="btn end">Try the budget ticket <svg class="arrow" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
-<p style="margin-top:22px"><a href="studio#scam" style="color:#fffdf2;font-weight:660;text-decoration:underline">Or check a coaching offer with Scam Finder</a></p>
-</section>
+  </div><!-- /.lp-coffee -->
+
+  <!-- PAGE 5: STUDIO PREVIEW (live cap + editable fee check + two tools) -->
+  <section class="lp-sec" id="studio" aria-labelledby="lp-studio-h">
+    <div class="lp-wrap">
+      <h2 class="lp-h2" id="lp-studio-h">Type real quotes. See if it fits.</h2>
+      <p class="lp-sub">Example distances below link live to your Page 2 budget cap. FeeFit never invents prices.</p>
+      <div class="lp-studio-grid">
+        <div class="lp-sheet lp-demo-sheet">
+          <div class="lp-cap-bar">
+            <div>
+              <span class="lp-money-label" style="margin:0 0 4px">Coaching cap (from ticket)</span>
+              <strong class="lp-cap-num" id="lp-demo-cap">&#8377;3,300</strong>
+            </div>
+            <span id="lp-demo-left" style="font-size:.78rem;color:#463c2f;">&#8377;2,700 left for travel, books &amp; buffer</span>
+          </div>
+          <div id="lp-demo-rows"></div>
+          <div class="lp-travel-strip" aria-label="Estimated monthly travel at 2.4 km">
+            <div class="lp-tmode"><b id="lp-t-bus">~&#8377;400</b><span>Bus / mo</span></div>
+            <div class="lp-tmode"><b id="lp-t-share">~&#8377;560</b><span>Shared Auto</span></div>
+            <div class="lp-tmode"><b id="lp-t-auto">~&#8377;1,152</b><span>Private Auto</span></div>
+          </div>
+        </div>
+        <div class="lp-tool-stack">
+          <a class="lp-tool-card" href="studio" data-lp-carry-budget>
+            <img src="coaching-finder.webp" alt="Coaching Finder" width="160" height="160" loading="lazy">
+            <strong>Coaching Finder</strong>
+            <span>Real map, travel cost, climate &amp; Top 5 report.</span>
+          </a>
+          <div class="lp-tool-card lp-tool-soon" aria-label="Scam Finder — Coming Soon">
+            <span class="lp-soon-stamp">Coming Soon</span>
+            <img src="scam-finder.webp" alt="Scam Finder" width="160" height="160" loading="lazy">
+            <strong>Scam Finder</strong>
+            <span>Paste any offer &amp; spot pressure tactics fast.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PAGE 6: HONESTY SEALS + SHORT FAQ -->
+  <section class="lp-sec" id="faq" aria-labelledby="lp-faq-h">
+    <div class="lp-wrap">
+      <div class="lp-sheet lp-faq-paper lp-faq-grid">
+      <div>
+        <h2 class="lp-h2" id="lp-faq-h">Straight answers.</h2>
+        <div class="lp-seals">
+          <div class="lp-seal"><b>Real Maps</b><span>OpenStreetMap data</span></div>
+          <div class="lp-seal"><b>&#8377;0 Faked</b><span>No invented fees</span></div>
+          <div class="lp-seal"><b>Private</b><span>Stays in browser</span></div>
+          <div class="lp-seal"><b>No Login</b><span>Open &amp; use free</span></div>
+        </div>
+      </div>
+      <div class="lp-faq-list">
+        <details class="lp-faq-item">
+          <summary>Where do coaching fees come from?</summary>
+          <p>Only from you (or clearly labelled unconfirmed public pages). FeeFit never invents a price.</p>
+        </details>
+        <details class="lp-faq-item">
+          <summary>Are the coaching centres real?</summary>
+          <p>Yes — names, coordinates, and listed contacts come straight from OpenStreetMap contributors.</p>
+        </details>
+        <details class="lp-faq-item">
+          <summary>Does Scam Finder declare fraud?</summary>
+          <p>No. It highlights pressure phrases and questions to ask before paying, never a legal verdict.</p>
+        </details>
+        <details class="lp-faq-item">
+          <summary>How is travel cost calculated?</summary>
+          <p>Transparent round-trip math across 20 class days per month for bus, shared auto, and private auto.</p>
+        </details>
+        <details class="lp-faq-item">
+          <summary>Do I need an account?</summary>
+          <p>Never. Your enquiry, budget, and results stay locally in your own browser.</p>
+        </details>
+      </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PAGE 7: CLOSING STAMP CALL -->
+  <section class="lp-sec" id="closing">
+    <div class="lp-wrap">
+      <div class="lp-torn-wrap">
+        <div class="lp-torn lp-closing">
+          <img class="lp-closing-seal" src="stamp-logo.webp?v=2" alt="Verified FeeFit" width="82" height="82" loading="lazy">
+          <h2 class="lp-h2">Know what fits before you pay.</h2>
+          <p class="lp-sub" style="margin:0 auto;">Your budget, your area, real maps &amp; clear warning signs &mdash; ready in one place.</p>
+          <div class="lp-closing-actions">
+            <a class="lp-btn" href="studio" data-lp-carry-budget>Start Coaching Finder &rarr;</a>
+            <span class="lp-btn lp-btn-ink lp-btn-soon" aria-disabled="true">Scam Finder &middot; Soon</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
 </main>
 
-<!-- PAGE 7 (footer) -->
-<footer class="wrap">
-<a href="#top" class="brand">
-<img class="brand-logo" src="logo-mark.png" alt="" width="44" height="44" loading="lazy" decoding="async">FeeFit
-</a>
-<span>ATLAS Hackathon 2026 · EC1</span>
-<a href="https://www.openstreetmap.org/copyright">Locations · OpenStreetMap (ODbL)</a>
-<span><svg class="lock" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M13 21a1 1 0 0 0 1-1v-4a6 6 0 0 0-2-4V5a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v2a6 6 0 0 0-2 4v4a1 1 0 0 0 1 1z"/><path d="M9 7h6v2H9z"/><circle cx="12" cy="17" r="1" fill="currentColor"/></svg> No account required</span>
+<!-- FOOTER -->
+<footer class="lp-footer">
+  <span><strong>FeeFit</strong> &middot; ATLAS Hackathon 2026 &middot; EC1 Student Budget Coach</span>
+  <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">Locations &middot; OpenStreetMap (ODbL)</a>
+  <span>No account required</span>
 </footer>
 
 <script>
-const split = [
-  {name:'Coaching cap',pct:55,color:'#bc3727'},
-  {name:'Travel',pct:12,color:'#47675e'},
-  {name:'Books & material',pct:13,color:'#d68b27'},
-  {name:'Buffer you keep',pct:20,color:'#393531'}
-];
-const steps = [
-  ['Set the real number','Start with the money you actually have each month. Set a coaching cap and adjust it whenever your budget changes.'],
-  ['See centres that exist','Find coaching centres near your place, ranked by distance. Check phone numbers and websites where OpenStreetMap lists them.'],
-  ['Price it, then check the offer with AI','Enter the fees you\u2019ve confirmed, compare your shortlist and ask the AI coach about your numbers. If an offer feels off, paste it into the Scam Finder and the AI flags warning signs before you pay.']
-];
-const questions = [
- ['Where do the fees come from?','From you. FeeFit has no fee database. When you enquire at a centre, enter the monthly fee from a noticeboard, receipt or phone call. That\u2019s the number compared with your budget.'],
- ['Are the centres real?','The Studio uses OpenStreetMap contributors\u2019 data via the Overpass API for names, locations and available contact details. Distances are computed from your chosen place. Coverage varies by area.'],
- ['Which cities work offline?','The Studio\u2019s offline demo covers Mumbai, Delhi and Bengaluru. Other places require an internet connection for a live map search.'],
- ['Where does AI fit in?','Two places. In Coaching Finder, the AI reads your budget, entered fees and distances, analyses your results and answers questions about affordability. In Scam Finder, the AI reads the red flags you tick and the offer message you paste, points out possible warning signs, drafts questions to ask the centre and compares the quoted fee with your budget. Your numbers and text go to an AI service only when you press an AI button. If the service is unavailable, FeeFit\u2019s own checks answer and are labelled separately.'],
- ['How does the Scam Finder work?','Paste a coaching ad, WhatsApp message or fee offer into Scam Finder, tick the red flags you actually saw and add the quoted monthly fee. FeeFit scans the text for classic pressure phrases, the AI explains them in simple words, checks the centre name against OpenStreetMap centres near you, and compares the fee with your budget. It flags possible warning signs only \u2014 it never calls a centre a scam and it is not a legal verdict.'],
- ['Do I need an account?','No. Your budget, fees and shortlist belong in your browser, not an account. The budget ticket on this page runs locally and resets when you refresh.']
-];
-const km = [1.2, 2.4, 3.1];
-
-let money = '6000';
-let menu = false;
-let fees = ['2800','','4000'];
-
-const $ = s => document.querySelector(s);
-const rupees = n => '\u20B9' + n.toLocaleString('en-IN');
-
-function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
-
-function fmtInput(n){return n.toLocaleString('en-IN');}
-
-function render(){
-  const amount = Number(money) || 0;
-  const values = split.map(s => Math.round(amount * s.pct / 100));
-  values[3] = amount - values[0] - values[1] - values[2];
-  const cap = values[0];
-
-  // money input
-  const moneyInput = $('#money');
-  moneyInput.value = money ? fmtInput(Number(money)) : '';
-  moneyInput.setAttribute('value', moneyInput.value);
-
-  // range
-  const range = $('#range');
-  range.value = clamp(amount,0,20000);
-  range.style.background = `linear-gradient(to right,var(--red) ${amount/200}%,#e6ebf4 ${amount/200}%)`;
-
-  // breakdown
-  const bd = $('#breakdown');
-  bd.innerHTML = '';
-  split.forEach((s,i)=>{
-    const row = document.createElement('div');
-    row.className = 'row';
-    row.innerHTML = `<svg class="ic" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" style="color:${s.color}"></svg>${s.name}<small>${s.pct}%</small><strong>${rupees(values[i])}</strong>`;
-    bd.appendChild(row);
+// Keep Page 1 mobile nav drawer working (Page 1 untouched)
+(function(){
+  var mobileBtn = document.querySelector('.mobile');
+  var navlist = document.getElementById('navlist');
+  if (!mobileBtn || !navlist) return;
+  var menu = false;
+  function closeMenu(){ menu=false; navlist.classList.remove('open'); mobileBtn.setAttribute('aria-expanded','false'); mobileBtn.textContent='\u2630'; }
+  mobileBtn.addEventListener('click', function(){
+    menu = !menu;
+    mobileBtn.setAttribute('aria-expanded', String(menu));
+    if(menu){ navlist.classList.add('open'); mobileBtn.textContent = '\u2715'; }
+    else { navlist.classList.remove('open'); mobileBtn.textContent = '\u2630'; }
   });
-
-  // bar
-  const bar = $('#bar');
-  bar.innerHTML = '';
-  split.forEach(s=>{
-    const i = document.createElement('i');
-    i.style.width = s.pct + '%';
-    i.style.background = s.color;
-    bar.appendChild(i);
-  });
-
-  // stub
-  $('#stub').textContent = 'FF–' + String(amount).padStart(6,'0');
-
-  // demo
-  $('#cap').textContent = rupees(cap);
-  $('#cleft').textContent = rupees(amount - cap) + ' left for travel, books and buffer.';
-
-  // examples
-  const ex = $('#examples');
-  ex.innerHTML = '';
-  fees.forEach((f,idx)=>{
-    const div = document.createElement('div');
-    div.className = 'example';
-    let labelHtml = '';
-    if(f){
-      const fv = Number(f);
-      let status = '', cls='';
-      if(fv > cap){ status = rupees(fv - cap) + ' over'; cls='over'; }
-      else { status = 'Within budget'; cls=''; }
-      labelHtml = '₹ <input aria-label="Example monthly fee '+(idx+1)+'" inputmode="numeric" value="'+f+'" placeholder="Add fee" maxlength="6"/><b class="'+cls+'">'+status+'</b>';
-    } else {
-      labelHtml = '₹ <input aria-label="Example monthly fee '+(idx+1)+'" inputmode="numeric" value="" placeholder="Add fee" maxlength="6"/><b class="unknown">Ask the centre</b>';
-    }
-    div.innerHTML = '<span>'+km[idx]+' km</span><label>'+labelHtml+'</label>';
-    ex.appendChild(div);
-  });
-
-  // wire example inputs
-  ex.querySelectorAll('input').forEach((input,idx)=>{
-    input.addEventListener('input', e=>{
-      fees[idx] = e.target.value.replace(/\D/g,'').slice(0,6);
-      render();
-    });
-  });
-}
-
-function renderSteps(){
-  const container = $('#steps');
-  container.innerHTML = '';
-  steps.forEach(([title,text],i)=>{
-    const article = document.createElement('article');
-    article.innerHTML = `<div><svg class="num" viewBox="0 0 24 24" width="32" height="32" aria-hidden="true"></svg><span>0${i+1}</span></div><h3>${title}</h3><p>${text}</p>`;
-    container.appendChild(article);
-  });
-  // icons per step
-  const icons = [
-    '<rect x="6" width="2" height="2" y="6"/><rect x="12" width="2" height="2" y="6"/><rect x="6" width="2" height="2" y="12"/><rect x="12" width="2" height="2" y="12"/><rect x="6" width="2" height="2" y="18"/><rect x="12" width="2" height="2" y="18"/><rect x="18" width="2" height="2" y="18"/><rect x="18" width="2" height="2" y="12"/><rect x="18" width="2" height="2" y="6"/>',
-    '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
-    '<path d="M19 3H5c-1.1 0-2 .9-2 2v14l5-5 5 5V5c0-1.1-.9-2-2-2"/><path d="M12 17V7M12 7l-5 5 5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'
-  ];
-  container.querySelectorAll('.num').forEach((svg,i)=>{
-    svg.innerHTML = icons[i];
-    svg.style.color = 'var(--red)';
-  });
-}
-
-function renderData(){
-  const cards = [
-    ['Real, and checkable','Centre names, locations and available contact details come from OpenStreetMap contributors. Distances are calculated from your place.'],
-    ['Never invented','Fees come from you. No made-up ratings, results or “best centre” claims. AI answers are labelled and based on your numbers.'],
-    ['Estimates, clearly marked','Travel is an estimate with editable assumptions. The budget split is a starting point, not a rule.'],
-    ['A scam check, not a verdict','Scam Finder reads only the message you paste, the red flags you tick and your numbers. The AI points out possible warning signs and questions to ask — it never declares a real centre fraudulent, and a tick is not proof.']
-  ];
-  const container = $('#datacards');
-  container.innerHTML = '';
-  cards.forEach(([t,d])=>{
-    const article = document.createElement('article');
-    article.innerHTML = `<svg class="check" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="color:#f8c650"><path d="M20 6 9 17l-5-5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><div><h3>${t}</h3><p>${d}</p></div>`;
-    container.appendChild(article);
-  });
-}
-
-function renderFAQ(){
-  const container = $('#faqitems');
-  container.innerHTML = '';
-  questions.forEach(([q,a])=>{
-    const details = document.createElement('details');
-    details.innerHTML = `<summary>${q}<svg class="chevron" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><p>${a}</p>`;
-    container.appendChild(details);
-  });
-}
-
-// money input handlers
-const moneyInput = $('#money');
-moneyInput.addEventListener('input', e=>{
-  money = e.target.value.replace(/\D/g,'').slice(0,6);
-  render();
-});
-moneyInput.addEventListener('focus', e=>{ e.target.select(); });
-moneyInput.addEventListener('blur', e=>{
-  // keep as typed digits; if empty set empty
-  money = e.target.value.replace(/\D/g,'').slice(0,6);
-  render();
-});
-
-$('#range').addEventListener('input', e=>{
-  money = e.target.value;
-  render();
-});
-
-// mobile menu
-const mobileBtn = $('.mobile');
-const navlist = $('#navlist');
-mobileBtn.addEventListener('click', ()=>{
-  menu = !menu;
-  mobileBtn.setAttribute('aria-expanded', String(menu));
-  if(menu){ navlist.classList.add('open'); mobileBtn.textContent = '✕'; }
-  else { navlist.classList.remove('open'); mobileBtn.textContent = '☰'; }
-});
-function closeMenu(){ menu=false; navlist.classList.remove('open'); mobileBtn.setAttribute('aria-expanded','false'); mobileBtn.textContent='☰'; }
-document.querySelectorAll('nav a').forEach(a=>{ a.addEventListener('click', closeMenu); });
-document.addEventListener('click', e=>{ if(menu && !e.target.closest('header')) closeMenu(); });
-document.addEventListener('keydown', e=>{ if(e.key==='Escape' && menu){ closeMenu(); mobileBtn.focus(); } });
-
-// init
-renderSteps();
-renderData();
-renderFAQ();
-render();
+  document.querySelectorAll('nav a').forEach(function(a){ a.addEventListener('click', closeMenu); });
+  document.addEventListener('click', function(e){ if(menu && !e.target.closest('header')) closeMenu(); });
+  document.addEventListener('keydown', function(e){ if(e.key==='Escape' && menu){ closeMenu(); mobileBtn.focus(); } });
+})();
 </script>
+<script src="./landing-pages.js"></script>
 <script type="module" src="./fade-boot.js"></script>
 </body>
 </html>

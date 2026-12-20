@@ -105,7 +105,7 @@ Full method is in the Studio's Method view.
 | `index.html`, `styles.css`, `app.js` | Landing page (budget ticket, two-tool overview) + local `fonts/` |
 | `studio.html`, `studio.css`, `studio.js` | Studio at `/studio`: Coaching Finder (two-page flow, map, centres, plan, AI Coach) and Scam Finder (checklist, offer text, AI analysis) |
 | `fonts/` | Local typewriter fonts: Shine Typewriter, Mom's Typewriter |
-| `logo.png`, `logo-mark.png`, `favicon.png` | Official FeeFit logo (mark + favicons) |
+| `logo.webp`, `logo-mark.png`, `favicon.png` | Official FeeFit logo (mark + favicons) |
 | `demo-centres.js` | Real OSM snapshot for Mumbai/Delhi/Bengaluru (offline) |
 | `scripts/fetch-demo.mjs` | Regenerates `demo-centres.js` (no fees, ever) |
 | `scripts/serve.mjs` | Zero-dependency dev server (`npm start`) |

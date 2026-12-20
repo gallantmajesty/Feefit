@@ -382,6 +382,9 @@ a:hover{color:#a5281c}
 .choose-tile + .choose-tile:hover{transform:translateY(-6px) rotate(1.2deg) scale(1.02)}
 .choose-tile:active{transform:scale(.97)}
 .choose-tile:focus-visible{outline:2px solid var(--red);outline-offset:10px;border-radius:10px}
+.choose-tile-soon{position:relative;cursor:default;opacity:.86}
+.choose-tile-soon:hover,.choose-tile-soon:active{transform:none!important}
+.choose-soon-stamp{position:absolute;top:14%;right:8%;z-index:3;font:700 clamp(12px,1.4vw,18px)/1 'Shine Typewriter','Courier New',monospace;letter-spacing:.12em;text-transform:uppercase;color:#a9281d;border:2.5px solid #a9281d;outline:1px solid #a9281d;outline-offset:-5px;background:rgba(250,244,230,.94);padding:8px 14px 6px;transform:rotate(11deg);box-shadow:0 4px 12px rgba(32,22,10,.18);pointer-events:none}
 .studio-back{display:inline-block;margin:0 0 10px;padding-left:0;text-decoration:none}
 @media(max-width:640px){
   .choose-screen{min-height:0;padding:6px 0 18px}
@@ -404,7 +407,7 @@ a:hover{color:#a5281c}
 body.choose-mode{background:#efe4cf url('chooser-bg.webp') center center / cover no-repeat fixed}
 
 /* v5.1 — new landscape paper back button (all views) + new chooser background */
-body.choose-mode{background:#efe4cf url('chooser-bg.webp?v=2') center center / cover no-repeat fixed}
+body.choose-mode, body.form-mode{background:#efe4cf url('chooser-bg.webp?v=2') center center / cover no-repeat fixed}
 .choose-back{width:clamp(76px,7.5vw,112px);top:clamp(10px,1.8vw,20px);left:clamp(10px,1.8vw,20px)}
 .studio-main{padding-top:92px}
 @media(max-width:640px){

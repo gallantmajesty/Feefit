@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node scripts/serve.mjs",
     "dev": "node scripts/serve.mjs",
-    "build": "esbuild src/main.jsx --bundle --outfile=fade-boot.js --format=esm --jsx=automatic",
+    "build": "esbuild src/main.jsx --bundle --outfile=fade-boot.js --format=esm --jsx=automatic && esbuild src/stamp3d.js --bundle --minify --outfile=stamp-3d.js --format=iife && esbuild src/research-boot.jsx --bundle --minify --outfile=research-bin.js --format=iife --jsx=automatic",
     "test": "node scripts/smoke-test.mjs",
     "fetch-demo": "node scripts/fetch-demo.mjs"
   },
@@ -25,6 +25,7 @@
     "gsap": "^3.15.1",
     "ogl": "^1.0.11",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "three": "^0.187.0"
   }
 }

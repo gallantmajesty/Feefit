@@ -3,10 +3,14 @@ import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import FadeContent from './FadeContent.jsx';
 import DitherVeil from './DitherVeil.jsx';
+import FluxLines from './FluxLines.jsx';
 
-const mistProps = {
-  effect: 'mist',
-  duration: 1.8,
+// Plain opacity fade on scroll. (Was effect:'mist' = SVG turbulence mask + blur(10px)
+// over each whole section — that blur is what made scrolling hang.)
+const fadeProps = {
+  effect: 'fade',
+  blur: false,
+  duration: 1.2,
   ease: 'power2.out',
   stagger: 0.1,
   threshold: 0.1
@@ -22,7 +26,7 @@ function wrapFade(selector, extra) {
     root = createRoot(el);
     flushSync(() => {
       root.render(
-        <FadeContent className="fc-inner" {...mistProps} {...extra} />
+        <FadeContent className="fc-inner" {...fadeProps} {...extra} />
       );
     });
     const w = el.querySelector('.fc-inner');
@@ -32,6 +36,49 @@ function wrapFade(selector, extra) {
     el.appendChild(frag);
     try { root && root.unmount(); } catch (e) { /* ignore */ }
   }
+}
+
+// FluxLines over the paper background: brown ink lines only (lightMode = ink on light paper).
+// Listens on window, so the pointer-events:none layer never blocks clicks.
+class FluxBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { failed: false };
+  }
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(err) {
+    console.error('FluxLines failed, paper background only', err);
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
+const fluxEl = document.getElementById('flux-bg');
+if (fluxEl) {
+  createRoot(fluxEl).render(
+    <FluxBoundary>
+      <FluxLines
+        colors={['#5a3418', '#7c4a21', '#96622f', '#a97a45']}
+        glow={1.6}
+        rimWidth={0.18}
+        lineWidth={1}
+        flowDirection="down"
+        mouseInteraction
+        clickSwirl
+        sharpness={6}
+        lightMode
+        transparent
+        speed={0.4}
+        scale={1.1}
+        shimmer={1.1}
+        opacity={0.6}
+        dpr={0.75}
+      />
+    </FluxBoundary>
+  );
 }
 
 const sections = [
@@ -61,7 +108,7 @@ class VeilBoundary extends Component {
   }
   render() {
     if (this.state.failed) {
-      return <img className="thumb-fallback" src="hero-collage.png" alt="" />;
+      return <img className="thumb-fallback" src="hero-collage.webp" alt="" />;
     }
     return this.props.children;
   }
@@ -72,7 +119,7 @@ if (veilEl) {
   createRoot(veilEl).render(
     <VeilBoundary>
       <DitherVeil
-        src="hero-collage.png"
+        src="hero-collage.webp"
         fit="contain"
         pattern="floyd"
         palette="duotone"

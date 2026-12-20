@@ -67,7 +67,8 @@
   /* ---------- state ---------- */
   var S = {
     built: false,
-    offer: '', centre: '', feeRaw: '', flags: [], auto: true,
+    offer: '', centre: '', feeRaw: '', flags: [], auto: false,
+    files: [],
     centreAutofilled: false, feeAutofilled: false,
     status: null, statusLoading: false,
     stages: [], stageState: {}, startedAt: 0, elapsedMs: 0, timer: null, _doneCount: 0,
@@ -103,18 +104,17 @@
     // restore saved drafts (same keys the old panel used, so nothing is lost)
     S.offer = String(loadJSON(LS_OFFER, '') || '').slice(0, 3000);
     S.centre = String(loadJSON(LS_CENTRE, '') || '').slice(0, 80);
-    S.feeRaw = String(loadJSON(LS_FEE, '') == null ? '' : loadJSON(LS_FEE, ''));
-    var savedFlags = loadJSON(LS_FLAGS, []);
-    S.flags = (Array.isArray(savedFlags) ? savedFlags : []).filter(function (i) { return typeof i === 'number' && i >= 0 && i < FLAGS.length; });
-    var savedAuto = loadJSON(LS_AUTO, true);
-    S.auto = savedAuto !== false;
+    S.feeRaw = '';
+    S.flags = [];
+    S.auto = false;
     els.offer.value = S.offer;
-    els.centre.value = S.centre;
-    els.fee.value = S.feeRaw;
+    if (els.centre) els.centre.value = S.centre;
+    if (els.fee) els.fee.value = '';
     updateCount();
     updateAutoBtn();
     renderFlags();
     updateFeeVerdict();
+    initFiles();
 
     // events
     els.offer.addEventListener('input', function () {
@@ -123,21 +123,23 @@
       updateCount();
       onUserEdit();
     });
-    els.centre.addEventListener('input', function () {
+    if (els.centre) els.centre.addEventListener('input', function () {
       S.centre = this.value.trim().slice(0, 80);
       saveJSON(LS_CENTRE, S.centre);
       if (S.centreAutofilled) { S.centreAutofilled = false; if (els.centreFound) els.centreFound.hidden = true; }
       onUserEdit(700);
     });
-    els.fee.addEventListener('input', function () {
-      S.feeRaw = this.value;
-      if (S.feeAutofilled) { S.feeAutofilled = false; if (els.feeFound) els.feeFound.hidden = true; }
-      updateFeeVerdict(true);
-      onUserEdit(750);
-    });
-    els.fee.addEventListener('change', function () { saveJSON(LS_FEE, S.feeRaw); updateFeeVerdict(); onUserEdit(350); });
+    if (els.fee) {
+      els.fee.addEventListener('input', function () {
+        S.feeRaw = this.value;
+        if (S.feeAutofilled) { S.feeAutofilled = false; if (els.feeFound) els.feeFound.hidden = true; }
+        updateFeeVerdict(true);
+        onUserEdit(750);
+      });
+      els.fee.addEventListener('change', function () { saveJSON(LS_FEE, S.feeRaw); updateFeeVerdict(); onUserEdit(350); });
+    }
 
-    els.flags.addEventListener('click', function (e) {
+    if (els.flags) els.flags.addEventListener('click', function (e) {
       var b = e.target.closest ? e.target.closest('[data-flag]') : null;
       if (!b) return;
       var k = parseInt(b.getAttribute('data-flag'), 10);
@@ -149,7 +151,7 @@
     });
 
     els.btn.addEventListener('click', function () { runScan('manual'); });
-    els.autoBtn.addEventListener('click', function () {
+    if (els.autoBtn) els.autoBtn.addEventListener('click', function () {
       S.auto = !S.auto;
       saveJSON(LS_AUTO, S.auto);
       updateAutoBtn();
@@ -237,7 +239,8 @@
     S.checks = null; S.reader = null; S.lenses = {}; S.liveSignals = []; S.verdict = null; S.error = null;
     S.stages = []; S.stageState = {}; S.lastSig = ''; S.elapsedMs = 0;
     S.centreAutofilled = false; S.feeAutofilled = false;
-    els.offer.value = ''; els.centre.value = ''; els.fee.value = '';
+    els.offer.value = ''; if (els.centre) els.centre.value = ''; if (els.fee) els.fee.value = '';
+    S.files = []; renderFiles();
     if (els.centreFound) els.centreFound.hidden = true;
     if (els.feeFound) els.feeFound.hidden = true;
     saveJSON(LS_OFFER, ''); saveJSON(LS_CENTRE, ''); saveJSON(LS_FEE, ''); saveJSON(LS_FLAGS, []);
@@ -267,7 +270,7 @@
   function loadSample(key) {
     var s = SAMPLES[key]; if (!s) return;
     S.offer = s.offer; S.centre = s.centre; S.feeRaw = s.fee; S.flags = [];
-    els.offer.value = S.offer; els.centre.value = S.centre; els.fee.value = S.feeRaw;
+    els.offer.value = S.offer; if (els.centre) els.centre.value = S.centre; if (els.fee) els.fee.value = S.feeRaw;
     if (els.centreFound) els.centreFound.hidden = true;
     if (els.feeFound) els.feeFound.hidden = true;
     saveJSON(LS_OFFER, S.offer); saveJSON(LS_CENTRE, S.centre); saveJSON(LS_FEE, S.feeRaw); saveJSON(LS_FLAGS, []);
@@ -296,7 +299,7 @@
       }
       if (els.liveText) {
         els.liveText.textContent = j.configured
-          ? 'AI desk live · ' + j.modelCount + ' models · ' + j.providerCount + ' providers'
+          ? 'AI desk live'
           : 'AI desk has no keys — add them to .env and restart';
       }
     }).catch(function () {
@@ -307,18 +310,147 @@
     });
   }
 
+  /* ---------- files: images, PDFs and plain-text docs ---------- */
+  var MAX_FILES = 3;
+  var MAX_DATAURL = 4200000;
+
+  function initFiles() {
+    var input = $('sf-files');
+    var drop = $('sf-drop');
+    if (!input) return;
+    input.addEventListener('change', function () {
+      var list = Array.prototype.slice.call(input.files || []);
+      list.forEach(function (f) { addFile(f); });
+      input.value = '';
+    });
+    if (drop) {
+      drop.addEventListener('dragover', function (e) { e.preventDefault(); drop.classList.add('is-over'); });
+      drop.addEventListener('dragleave', function () { drop.classList.remove('is-over'); });
+      drop.addEventListener('drop', function (e) {
+        e.preventDefault(); drop.classList.remove('is-over');
+        var list = Array.prototype.slice.call((e.dataTransfer && e.dataTransfer.files) || []);
+        list.forEach(function (f) { addFile(f); });
+      });
+    }
+    var list = $('sf-file-list');
+    if (list) list.addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('[data-rm-file]') : null;
+      if (!b) return;
+      var id = b.getAttribute('data-rm-file');
+      S.files = S.files.filter(function (f) { return f.id !== id; });
+      renderFiles();
+    });
+    renderFiles();
+  }
+
+  function addFile(f) {
+    if (!f) return;
+    if (S.files.length >= MAX_FILES) { flashFileNote('You can add up to ' + MAX_FILES + ' files.'); return; }
+    var name = String(f.name || 'file').slice(0, 80);
+    var type = String(f.type || '');
+    var id = 'f' + Date.now() + Math.floor(Math.random() * 1000);
+    if (/^text\//i.test(type) || /\.(txt|md|csv|json)$/i.test(name)) {
+      if (f.size > 300 * 1024) { flashFileNote('That text file is too big. Keep it under 300 KB.'); return; }
+      var tr = new FileReader();
+      tr.onload = function () {
+        var text = String(tr.result || '').slice(0, 2500);
+        if (!text.trim()) { flashFileNote('That file is empty.'); return; }
+        S.files.push({ id: id, name: name, kind: 'text', text: text });
+        renderFiles();
+      };
+      tr.readAsText(f, 'utf-8');
+      return;
+    }
+    if (/^image\//i.test(type)) {
+      readImageFile(f, name, id);
+      return;
+    }
+    if (type === 'application/pdf' || /\.pdf$/i.test(name)) {
+      if (f.size > 3 * 1024 * 1024) { flashFileNote('That PDF is too big. Keep it under 3 MB.'); return; }
+      var pr = new FileReader();
+      pr.onload = function () {
+        var url = String(pr.result || '');
+        if (url.length > MAX_DATAURL) { flashFileNote('That PDF is too big.'); return; }
+        S.files.push({ id: id, name: name, kind: 'pdf', dataUrl: url });
+        renderFiles();
+      };
+      pr.readAsDataURL(f);
+      return;
+    }
+    flashFileNote('Use an image, PDF or text file.');
+  }
+
+  // Shrink photos in the browser before sending, so uploads stay small.
+  function readImageFile(f, name, id) {
+    var fr = new FileReader();
+    fr.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var max = 1280;
+        var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+        if (!w || !h) { flashFileNote('That image could not be read.'); return; }
+        var sc = Math.min(1, max / Math.max(w, h));
+        var cw = Math.max(1, Math.round(w * sc)), ch = Math.max(1, Math.round(h * sc));
+        var cv = document.createElement('canvas');
+        cv.width = cw; cv.height = ch;
+        var cx = cv.getContext('2d');
+        cx.fillStyle = '#ffffff'; cx.fillRect(0, 0, cw, ch);
+        cx.drawImage(img, 0, 0, cw, ch);
+        var url = cv.toDataURL('image/jpeg', 0.82);
+        if (url.length > MAX_DATAURL) { flashFileNote('That image is too big.'); return; }
+        S.files.push({ id: id, name: name, kind: 'image', type: 'image/jpeg', dataUrl: url });
+        renderFiles();
+      };
+      img.onerror = function () { flashFileNote('That image could not be read.'); };
+      img.src = String(fr.result || '');
+    };
+    fr.readAsDataURL(f);
+  }
+
+  function flashFileNote(msg) {
+    var el = $('sf-file-note');
+    if (!el) return;
+    el.textContent = msg;
+    clearTimeout(S.fileNoteTimer);
+    S.fileNoteTimer = setTimeout(function () { el.textContent = ''; }, 3200);
+  }
+
+  function renderFiles() {
+    var box = $('sf-file-list');
+    var note = $('sf-file-note');
+    if (!box) return;
+    if (!S.files.length) {
+      box.hidden = true; box.innerHTML = '';
+    } else {
+      box.hidden = false;
+      box.innerHTML = S.files.map(function (f) {
+        var ico = f.kind === 'image' ? 'IMG' : f.kind === 'pdf' ? 'PDF' : 'TXT';
+        var thumb = f.kind === 'image' ? '<img src="' + esc(f.dataUrl) + '" alt="" width="34" height="34">' : '<span class="sf-file-ico">' + ico + '</span>';
+        return '<span class="sf-file-chip">' + thumb + '<span class="sf-file-name">' + esc(f.name) + '</span>' +
+          '<button type="button" class="sf-file-rm" data-rm-file="' + esc(f.id) + '" aria-label="Remove ' + esc(f.name) + '">×</button></span>';
+      }).join('');
+    }
+    if (note && !note.textContent) note.textContent = S.files.length ? S.files.length + ' file(s) attached — we will read them with the message.' : '';
+  }
+
   /* ---------- payload ---------- */
   function buildPayload() {
     var c = ctx();
     var area = c.getArea ? c.getArea() : { place: '', radiusKm: 5, centres: [] };
     var centre = (els.centre ? els.centre.value : S.centre).trim().slice(0, 80);
+    var attachments = S.files.filter(function (f) { return f.kind !== 'text'; }).map(function (f) {
+      return { name: f.name, type: f.kind === 'pdf' ? 'application/pdf' : (f.type || 'image/jpeg'), dataUrl: f.dataUrl };
+    });
+    var docs = S.files.filter(function (f) { return f.kind === 'text'; }).map(function (f) { return { name: f.name, text: f.text }; });
     return {
       offer: (els.offer ? els.offer.value : S.offer).slice(0, 3000),
       centre: centre,
       fee: parseFee(),
       budget: Number(c.getBudget()) || 0,
       why: c.getWhy ? c.getWhy() : '',
-      ticks: S.flags.slice().sort(function (a, b) { return a - b; }).map(function (i) { return FLAGS[i]; }).filter(Boolean),
+      ticks: [],
+      attachments: attachments,
+      docs: docs,
       area: {
         place: area.place || '',
         radiusKm: area.radiusKm || 5,
@@ -327,10 +459,63 @@
     };
   }
   function hasMinimum(p) {
-    return p.offer.trim().length >= 12 || p.ticks.length > 0 || p.centre.length >= 3 || p.fee !== null;
+    return p.offer.trim().length >= 12 || p.centre.length >= 3 || p.fee !== null || (p.attachments && p.attachments.length > 0) || (p.docs && p.docs.length > 0);
   }
   function sigOf(p) {
-    return JSON.stringify([p.offer.trim(), p.centre, p.fee, p.budget, p.why, p.ticks, p.area.place, p.area.radiusKm, p.area.centres.length]);
+    var files = S.files.map(function (f) { return f.name + ':' + (f.dataUrl ? f.dataUrl.length : (f.text || '').length); }).join(',');
+    return JSON.stringify([p.offer.trim(), p.centre, p.fee, p.budget, p.why, p.attachments.length, p.docs.length, files, p.area.place, p.area.radiusKm, p.area.centres.length]);
+  }
+
+  /* ---------- the boy at the desk (scene while scanning) ---------- */
+  function sceneEls() {
+    return { scene: $('sf-scene'), boy: $('sf-boy-scene'), thrown: $('sf-scene-thrown'), cap: $('sf-scene-caption'), board: els.board };
+  }
+  function showScene() {
+    var e = sceneEls();
+    if (!e.scene) return;
+    e.scene.hidden = false;
+    if (e.board) e.board.classList.add('is-scanning');
+    if (e.thrown) e.thrown.innerHTML = '';
+    if (e.cap) e.cap.textContent = 'Writing notes…';
+    S.sceneNotes = 0;
+    throwTimer();
+  }
+  function stopScene(caption) {
+    clearTimeout(S_sceneThrow);
+    var e = sceneEls();
+    if (e.boy) e.boy.classList.remove('is-writing', 'is-throwing');
+    if (e.board) e.board.classList.remove('is-scanning');
+    if (e.cap && caption) e.cap.textContent = caption;
+  }
+  var S_sceneThrow = 0;
+  function throwTimer() {
+    clearTimeout(S_sceneThrow);
+    var tick = function () {
+      var e = sceneEls();
+      if (!e.boy || e.scene.hidden || !e.boy.classList.contains('is-writing')) return;
+      e.boy.classList.add('is-throwing');
+      setTimeout(function () { if (e.boy) e.boy.classList.remove('is-throwing'); }, 640);
+      S_sceneThrow = setTimeout(tick, 1500);
+    };
+    S_sceneThrow = setTimeout(tick, 700);
+  }
+  function tossNote(text, kind) {
+    var e = sceneEls();
+    if (!e.scene || e.scene.hidden || !e.thrown) return;
+    if (e.boy) {
+      e.boy.classList.remove('is-throwing');
+      void e.boy.offsetWidth;
+      e.boy.classList.add('is-throwing');
+      setTimeout(function () { if (e.boy) e.boy.classList.remove('is-throwing'); }, 640);
+    }
+    var el = document.createElement('span');
+    el.className = 'sf-note' + (kind === 'warn' ? ' is-warn' : kind === 'web' ? ' is-web' : '');
+    el.textContent = text;
+    e.thrown.appendChild(el);
+    S.sceneNotes++;
+    while (e.thrown.children.length > 6) e.thrown.removeChild(e.thrown.firstChild);
+    requestAnimationFrame(function () { el.classList.add('is-in'); });
+    if (e.cap) e.cap.textContent = text;
   }
 
   /* ---------- scanning ---------- */
@@ -338,7 +523,7 @@
     if (!els.btn) return;
     els.btn.disabled = !!busy;
     els.btn.classList.toggle('is-busy', !!busy);
-    if (els.btnLabel) els.btnLabel.textContent = busy ? 'AI desk is reading…' : (hasResult || S.verdict ? 'Re-scan with AI' : 'Scan this offer with AI');
+    if (els.btnLabel) els.btnLabel.textContent = busy ? 'Reading…' : (hasResult || S.verdict ? 'Check again' : 'Check this offer');
   }
   function startTimer() {
     stopTimer();
@@ -367,7 +552,7 @@
     if (!S.built) return;
     var payload = buildPayload();
     if (!hasMinimum(payload)) {
-      if (trigger !== 'auto') nudgeBoard('Paste a message or tap a flag first — the AI needs something to read.');
+      if (trigger !== 'auto') nudgeBoard('Paste a message or add an image/file first — the AI needs something to read.');
       if (els.board) els.board.classList.remove('is-stale');
       return;
     }
@@ -387,6 +572,7 @@
     setBusy(true, true);
     renderPipeline();
     renderResult();
+    showScene();
     startTimer();
 
     fetch('/api/scam/scan', {
@@ -437,6 +623,7 @@
       S.error = { code: 'network', message: (err && err.message) || 'The AI desk could not be reached. Check your connection and try again.' };
       S.scanning = false; S.elapsedMs = Date.now() - S.startedAt;
       stopTimer(); setBusy(false, true); markRunningStages('error'); renderPipeline(); renderResult();
+      stopScene('Stopped — the AI desk could not be reached.');
     });
   }
 
@@ -478,14 +665,26 @@
         S.checks = ev.data;
         if (!S.verdict) renderResult();
         break;
+      case 'note':
+        tossNote(ev.text || '', ev.kind || 'info');
+        break;
       case 'reader':
         S.reader = ev.data;
         applyReaderAutofill(ev.data);
+        tossNote('Read the message' + (ev.data && ev.data.messageType ? ' · ' + (MESSAGE_TYPE_LABEL[ev.data.messageType] || ev.data.messageType) : ''));
         if (!S.verdict) renderResult();
+        break;
+      case 'web':
+        var wd = ev.data || {};
+        tossNote(wd.sources && wd.sources.length ? 'Web: ' + wd.pages + ' pages read' : 'Web: no public page found', wd.sources && wd.sources.length ? 'web' : 'warn');
+        if (wd.sources && wd.sources.length && S.checks) { S.checks.web = wd; if (!S.verdict) renderResult(); }
         break;
       case 'lens':
         S.lenses[ev.id] = ev.data;
         (ev.data.signals || []).forEach(function (s, i) { S.liveSignals.push(Object.assign({ id: 'L-' + ev.id + '-' + i }, s)); });
+        var lm = LENS_META[ev.id];
+        var sc = (ev.data.signals || []).length;
+        tossNote((lm ? lm.label.replace(' lens', '') : ev.id) + ' · ' + sc + (sc === 1 ? ' sign' : ' signs'));
         if (!S.verdict) renderResult();
         break;
       case 'verdict':
@@ -495,17 +694,21 @@
         if (ev.data.reader) S.reader = ev.data.reader;
         if (!ev.data.elapsedMs) ev.data.elapsedMs = Date.now() - S.startedAt;
         if (!S.elapsedMs) S.elapsedMs = ev.data.elapsedMs;
+        tossNote('Stamped verdict: ' + ((ev.data.signals || []).length) + ' signs');
+        stopScene('Done — your result is below.');
         renderResult();
         break;
       case 'done':
         S.elapsedMs = ev.elapsedMs || (Date.now() - S.startedAt);
         S.scanning = false;
         stopTimer(); setBusy(false, true); renderPipeline();
+        stopScene(S.verdict ? 'Done — your result is below.' : (S.error ? 'Stopped.' : ''));
         break;
       case 'error':
         S.error = { code: ev.code || 'error', message: ev.message || 'The scan failed.' };
         S.scanning = false; S.elapsedMs = Date.now() - S.startedAt;
         stopTimer(); setBusy(false, true); markRunningStages('error'); renderPipeline(); renderResult();
+        stopScene('Stopped — nothing was made up.');
         break;
       default: break;
     }
@@ -549,7 +752,7 @@
       else if (ss.status === 'error') { cls += ' is-error'; done++; last = ss; }
       else if (ss.status === 'skip') { cls += ' is-skip'; done++; }
       var tip = st.title + (st.lens ? ' — ' + st.lens : '');
-      if (ss.provider && ss.model) tip += ' · ' + ss.provider + ' / ' + ss.model + (ss.ms ? ' · ' + fmtMs(ss.ms) : '');
+      if (ss.ms) tip += ' · ' + fmtMs(ss.ms);
       return '<span class="' + cls + '" title="' + esc(tip) + '"><span class="sf-stage-dot"></span>' + esc(st.title) + '</span>';
     }).join('');
     S._doneCount = done;
@@ -602,8 +805,8 @@
   function afterRender() {
     animateGauge();
     if (els.btnLabel) {
-      if (S.scanning) els.btnLabel.textContent = 'AI desk is reading…';
-      else els.btnLabel.textContent = (S.verdict || S.lastSig) ? 'Re-scan with AI' : 'Scan this offer with AI';
+      if (S.scanning) els.btnLabel.textContent = 'Reading…';
+      else els.btnLabel.textContent = (S.verdict || S.lastSig) ? 'Check again' : 'Check this offer';
     }
   }
 
@@ -696,12 +899,9 @@
 
   function modelsSummary(v) {
     var models = v.models || [];
-    var provs = {};
-    models.forEach(function (m) { if (m.provider) provs[m.provider] = 1; });
-    var provCount = Object.keys(provs).length;
     var passes = models.length || 7;
-    var list = models.map(function (m) { return m.stage + ': ' + m.provider + ' / ' + m.model + ' (' + fmtMs(m.ms) + ')'; }).join('\n');
-    return { passes: passes, providers: provCount, list: list };
+    var list = models.map(function (m) { return m.stage + ' (' + fmtMs(m.ms) + ')'; }).join('\n');
+    return { passes: passes, list: list };
   }
 
   function buildTicketHtml(v) {
@@ -718,7 +918,7 @@
     var rv = v.review || {};
     var badgeCls = 'is-skip', badgeTxt = 'Second AI check skipped', badgeTip = rv.note || '';
     if (!rv.skipped) {
-      if (rv.clean) { badgeCls = 'is-clean'; badgeTxt = 'Second AI check passed'; badgeTip = (rv.provider || '') + (rv.model ? ' · ' + rv.model : '') + (rv.note ? ' — ' + rv.note : ''); }
+      if (rv.clean) { badgeCls = 'is-clean'; badgeTxt = 'Second AI check passed'; badgeTip = (rv.note || ''); }
       else { badgeCls = 'is-note'; badgeTxt = 'Checker notes · ' + words((rv.issues || []).length + (rv.removed || []).length, 'note'); badgeTip = rv.note || ''; }
     }
     var reviewNotes = '';
@@ -787,7 +987,7 @@
       bChips = '<span class="sf-stamp sf-stamp-idle">No budget set</span><span class="sf-chip-soft">Add a budget in Coaching Finder to compare</span>';
     } else {
       bHead = 'No fee quoted yet';
-      bChips = '<span class="sf-stamp sf-stamp-idle">' + (b.budget > 0 ? 'Budget ' + fmtINR(b.budget) + ' / month' : 'No fee, no budget') + '</span><span class="sf-chip-soft">Type the fee you were quoted</span>';
+      bChips = '<span class="sf-stamp sf-stamp-idle">' + (b.budget > 0 ? 'Budget ' + fmtINR(b.budget) + ' / month' : 'No fee, no budget') + '</span><span class="sf-chip-soft">The AI reads any fee in your message or file</span>';
     }
 
     /* map card */
@@ -815,6 +1015,23 @@
       mChips = '<span class="sf-stamp sf-stamp-idle">Map check waiting</span><span class="sf-chip-soft">Type a name or let the Reader find one in the message</span>';
     }
 
+    /* web research card */
+    var w = checks.web && checks.web.centre ? checks.web : null;
+    var wCard = '';
+    if (w) {
+      var wList = (w.sources || []).map(function (s) {
+        return '<div class="sf-map-match"><span class="sf-map-dot" aria-hidden="true"></span><span>' + esc(s.title || s.url) + '</span><small>' + esc((s.kind === 'page' ? 'page read' : 'search result') + (s.url ? ' · ' + s.url : '')) + '</small></div>';
+      }).join('');
+      wCard = '<div class="sf-check-card sf-web-card">' +
+        '<span class="sf-check-kicker">Web research</span>' +
+        '<div class="sf-check-headline">“' + esc(w.centre) + '”</div>' +
+        '<div class="sf-check-chips">' + ((w.sources && w.sources.length)
+          ? '<span class="sf-stamp sf-stamp-ok">' + (w.pages || 0) + ' pages read</span><span class="sf-chip-soft">' + w.sources.length + ' public source(s) checked</span>'
+          : '<span class="sf-stamp sf-stamp-warn">No public page found</span><span class="sf-chip-soft">A missing web page is not proof of fraud</span>') + '</div>' +
+        (wList ? '<div class="sf-map-matches">' + wList + '</div>' : '') +
+      '</div>';
+    }
+
     return '<section class="sf-checks" aria-label="Automatic checks">' +
       '<div class="sf-check-card">' +
         '<span class="sf-check-kicker">Budget check</span>' +
@@ -828,6 +1045,7 @@
         '<div class="sf-check-chips">' + mChips + '</div>' +
         mMatches +
       '</div>' +
+      wCard +
     '</section>';
   }
   function fmtKm(v) { v = Number(v) || 0; return v < 1 ? Math.round(v * 1000) + ' m' : v.toFixed(1) + ' km'; }

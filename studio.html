@@ -14,6 +14,8 @@
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="studio.css">
   <link rel="stylesheet" href="studio-form.css">
+  <link rel="stylesheet" href="research-bin.css">
+  <link rel="stylesheet" href="research-desk.css">
   <link rel="stylesheet" href="scam-finder.css">
 </head>
 <body>
@@ -21,7 +23,7 @@
   <a class="skip-link" href="#studio-main">Skip to studio</a>
 
   <a class="choose-back" id="paper-back" href="/" aria-label="Back to FeeFit home">
-    <img src="back-button.png" alt="" width="929" height="369" draggable="false">
+    <img src="back-button.webp" alt="" width="929" height="369" draggable="false">
   </a>
 
   <main id="studio-main" class="studio-main">
@@ -29,322 +31,377 @@
     <section class="studio-view choose-screen" id="view-home" data-view-panel="home" aria-label="Choose a tool">
       <div class="choose-grid">
         <button class="choose-tile" type="button" id="choose-coaching" aria-label="Open Coaching Finder">
-          <img src="coaching-finder.png" alt="Coaching Finder" width="1458" height="1458" draggable="false">
+          <img src="coaching-finder.webp" alt="Coaching Finder" width="1458" height="1458" draggable="false">
         </button>
-        <button class="choose-tile" type="button" id="choose-scam" aria-label="Open Scam Finder">
-          <img src="scam-finder.png" alt="Scam Finder" width="1462" height="1462" draggable="false">
+        <button class="choose-tile choose-tile-soon" type="button" id="choose-scam" aria-label="Scam Finder — Coming Soon" aria-disabled="true" disabled>
+          <span class="choose-soon-stamp" aria-hidden="true">Coming Soon</span>
+          <img src="scam-finder.webp" alt="Scam Finder" width="1462" height="1462" draggable="false">
         </button>
       </div>
     </section>
 
-    <section class="studio-view" id="view-dashboard" data-view-panel="dashboard" aria-label="Coaching Finder" hidden>
+    <section class="studio-view" id="view-dashboard" data-view-panel="dashboard" aria-label="Coaching Enquiry Form" hidden>
 
-      <!-- PAGE 1: physical paper admission enquiry form (UI skin only; logic lives in the existing script below) -->
+      <!-- PAGE 1: user's real torn parchment Coaching Enquiry Form (all fields required) -->
       <div class="first-grid pf-stage" id="first-grid">
         <div class="pf-wrap">
-          <div class="pf-sheet" id="pf-form" role="form" aria-label="Coaching enquiry form">
-
-            <svg class="pf-defs" width="0" height="0" aria-hidden="true" focusable="false">
-              <filter id="pf-rough" x="-8%" y="-12%" width="116%" height="124%">
-                <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="7" result="n"/>
-                <feDisplacementMap in="SourceGraphic" in2="n" scale="2.2" xChannelSelector="R" yChannelSelector="G" result="d"/>
-                <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1.15 -0.28" result="a"/>
-                <feComposite in="d" in2="a" operator="in"/>
-              </filter>
-            </svg>
+          <form class="pf-sheet" id="pf-form" aria-labelledby="pf-form-title" novalidate>
 
             <header class="pf-head">
-              <span class="pf-head-left">FeeFit</span>
-              <h1 class="pf-title">Coaching Enquiry Form</h1>
-              <div class="pf-head-right">
-                <span class="pf-formno">Form No. 001</span>
-                <span class="pf-date-stamp" id="pf-date">Date</span>
+              <div class="pf-meta-bar">
+                <span class="pf-formno">FeeFit &middot; No. 001</span>
+                <span class="pf-date-stamp" id="pf-date">20 DEC 2026</span>
               </div>
+              <h1 class="pf-title" id="pf-form-title">Coaching Enquiry Form</h1>
+              <p class="pf-sub">Fill in every line below so the AI has full context.</p>
             </header>
-            <div class="pf-red-rule" aria-hidden="true"></div>
+
+            <div class="pf-rule-double" aria-hidden="true"></div>
 
             <div class="pf-body">
 
-              <!-- 1 · CLASS -->
+              <!-- 1 · CLASS / EXAM -->
               <section class="pf-field pf-field-class" id="pf-field-class" aria-labelledby="pf-lbl-class">
-                <div class="pf-main">
-                  <p class="pf-label" id="pf-lbl-class">Student is in Class</p>
-                  <div class="pf-ticks pf-ticks-class" role="group" aria-labelledby="pf-lbl-class">
-                      <label class="pf-tick pf-cls"><input type="checkbox" data-pf-class="6"><span class="pf-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="100" d="M4 13.5 L9.5 19 L20.5 4.5"/></svg></span><span class="pf-tick-text">6</span></label>
-                      <label class="pf-tick pf-cls"><input type="checkbox" data-pf-class="7"><span class="pf-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="100" d="M4 13.5 L9.5 19 L20.5 4.5"/></svg></span><span class="pf-tick-text">7</span></label>
-                      <label class="pf-tick pf-cls"><input type="checkbox" data-pf-class="8"><span class="pf-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="100" d="M4 13.5 L9.5 19 L20.5 4.5"/></svg></span><span class="pf-tick-text">8</span></label>
-                      <label class="pf-tick pf-cls"><input type="checkbox" data-pf-class="9"><span class="pf-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="100" d="M4 13.5 L9.5 19 L20.5 4.5"/></svg></span><span class="pf-tick-text">9</span></label>
-                      <label class="pf-tick pf-cls"><input type="checkbox" data-pf-class="10"><span class="pf-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="100" d="M4 13.5 L9.5 19 L20.5 4.5"/></svg></span><span class="pf-tick-text">10</span></label>
-                      <label class="pf-tick pf-cls"><input type="checkbox" data-pf-class="11"><span class="pf-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="100" d="M4 13.5 L9.5 19 L20.5 4.5"/></svg></span><span class="pf-tick-text">11</span></label>
-                      <label class="pf-tick pf-cls"><input type="checkbox" data-pf-class="12"><span class="pf-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="100" d="M4 13.5 L9.5 19 L20.5 4.5"/></svg></span><span class="pf-tick-text">12</span></label>
-                      <label class="pf-tick"><input type="checkbox" data-pf-exam="JEE"><span class="pf-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="100" d="M4 13.5 L9.5 19 L20.5 4.5"/></svg></span><span class="pf-tick-text">JEE</span></label>
-                      <label class="pf-tick"><input type="checkbox" data-pf-exam="NEET"><span class="pf-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="100" d="M4 13.5 L9.5 19 L20.5 4.5"/></svg></span><span class="pf-tick-text">NEET</span></label>
-                      <label class="pf-tick"><input type="checkbox" data-pf-exam="Boards"><span class="pf-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="100" d="M4 13.5 L9.5 19 L20.5 4.5"/></svg></span><span class="pf-tick-text">Boards</span></label>
-                  </div>
+                <div class="pf-row-top">
+                  <label class="pf-label" id="pf-lbl-class" for="class-input">
+                    <span class="pf-num" aria-hidden="true">1.</span>
+                    <span class="pf-label-text">Class / Exam</span>
+                    <span class="pf-req-tag">*</span>
+                    <span class="pf-done" aria-hidden="true">&#10003;</span>
+                  </label>
                 </div>
-                <div class="pf-margin"><span class="pf-done" aria-hidden="true"></span></div>
+                <details class="pf-slip" id="pf-slip-class">
+                  <summary class="pf-slip-toggle">
+                    <span class="pf-lbl-closed">+ choose</span>
+                    <span class="pf-lbl-open">&minus; hide</span>
+                  </summary>
+                  <div class="pf-slip-body">
+                    <div class="pf-slip-group" role="group" aria-label="Choose class">
+                      <span class="pf-slip-label">Class</span>
+                      <div class="pf-ticks">
+                        <label class="pf-tick pf-cls"><input type="checkbox" data-pf-class="6"><span class="pf-bracket" aria-hidden="true"></span><span class="pf-tick-text">6</span></label>
+                        <label class="pf-tick pf-cls"><input type="checkbox" data-pf-class="7"><span class="pf-bracket" aria-hidden="true"></span><span class="pf-tick-text">7</span></label>
+                        <label class="pf-tick pf-cls"><input type="checkbox" data-pf-class="8"><span class="pf-bracket" aria-hidden="true"></span><span class="pf-tick-text">8</span></label>
+                        <label class="pf-tick pf-cls"><input type="checkbox" data-pf-class="9"><span class="pf-bracket" aria-hidden="true"></span><span class="pf-tick-text">9</span></label>
+                        <label class="pf-tick pf-cls"><input type="checkbox" data-pf-class="10"><span class="pf-bracket" aria-hidden="true"></span><span class="pf-tick-text">10</span></label>
+                        <label class="pf-tick pf-cls"><input type="checkbox" data-pf-class="11"><span class="pf-bracket" aria-hidden="true"></span><span class="pf-tick-text">11</span></label>
+                        <label class="pf-tick pf-cls"><input type="checkbox" data-pf-class="12"><span class="pf-bracket" aria-hidden="true"></span><span class="pf-tick-text">12</span></label>
+                      </div>
+                    </div>
+                    <div class="pf-slip-group" role="group" aria-label="Choose target exam">
+                      <span class="pf-slip-label">Exam</span>
+                      <div class="pf-ticks">
+                        <label class="pf-tick"><input type="checkbox" data-pf-exam="JEE"><span class="pf-bracket" aria-hidden="true"></span><span class="pf-tick-text">JEE</span></label>
+                        <label class="pf-tick"><input type="checkbox" data-pf-exam="NEET"><span class="pf-bracket" aria-hidden="true"></span><span class="pf-tick-text">NEET</span></label>
+                        <label class="pf-tick"><input type="checkbox" data-pf-exam="Boards"><span class="pf-bracket" aria-hidden="true"></span><span class="pf-tick-text">Boards</span></label>
+                      </div>
+                    </div>
+                  </div>
+                </details>
+                <div class="pf-blank">
+                  <input id="class-input" class="pf-answer pf-text-input" type="text" required placeholder="e.g. Class 10, Boards — or Class 12, JEE" autocomplete="off" spellcheck="false" maxlength="80" data-error="pf-class-error">
+                  <span class="pf-ink-line" aria-hidden="true"></span>
+                </div>
+                <p class="pf-error-note" id="pf-class-error" hidden>Please write your class or target exam.</p>
               </section>
 
-              <!-- 2 · CITY / AREA -->
+              <!-- 2 · CITY / AREA (Manual + Automatic only; no pre-options) -->
               <section class="pf-field pf-field-city" id="pf-field-city" aria-labelledby="pf-lbl-city">
-                <div class="pf-main">
-                  <p class="pf-label" id="pf-lbl-city">City / Area</p>
+                <div class="pf-row-top">
+                  <label class="pf-label" id="pf-lbl-city" for="place-input">
+                    <span class="pf-num" aria-hidden="true">2.</span>
+                    <span class="pf-label-text">Area, Street or Pin Code</span>
+                    <span class="pf-req-tag">*</span>
+                    <span class="pf-done" aria-hidden="true">&#10003;</span>
+                  </label>
+                </div>
+                <div class="pf-input-anchor">
                   <div class="pf-blank pf-place-blank">
-                    <label class="sr-only" for="place-input">City or area</label>
-                    <input id="place-input" class="pf-answer pf-place-input" type="text" placeholder="write your city or area" autocomplete="off" spellcheck="false" aria-describedby="cache-note">
-                    <button class="pf-search-link" type="button" id="place-search-btn" aria-label="Search this place">Search</button>
-                    <span class="pf-pen-underline" aria-hidden="true"></span>
+                    <input id="place-input" class="pf-answer pf-place-input" type="search" required placeholder="Area, street, landmark or pin code — or Auto-detect" autocomplete="off" spellcheck="false" autocorrect="off" enterkeyhint="search" aria-describedby="cache-note" data-error="pf-city-error">
+                    <button class="pf-action-link" type="button" id="locate-btn" aria-label="Auto-detect my location">Auto-detect</button>
+                    <button class="pf-action-link pf-search-link" type="button" id="place-search-btn" aria-label="Search this place">Search</button>
+                    <span class="pf-ink-line" aria-hidden="true"></span>
                   </div>
-                  <svg class="pf-miss-circle" viewBox="0 0 600 84" preserveAspectRatio="none" aria-hidden="true"><path pathLength="100" d="M304 7 C 470 2, 590 10, 594 40 C 597 72, 410 80, 262 76 C 96 71, 6 64, 7 40 C 8 14, 132 5, 318 7"/></svg>
                   <div id="place-suggestions" class="suggestions pf-suggestions" role="listbox" aria-label="Place suggestions" hidden></div>
-                  <div class="pf-options" role="group" aria-label="Quick places">
-                    <button class="pf-opt" type="button" id="locate-btn">Use my location<svg class="pf-ring" viewBox="0 0 140 46" preserveAspectRatio="none" aria-hidden="true"><path pathLength="100" d="M9 24 C 6 8, 66 3, 114 7 C 137 10, 137 35, 111 41 C 80 47, 24 45, 10 34 C 5 29, 5 26, 8 22"/></svg></button>
-                    <button class="pf-opt" type="button" data-demo-place="mumbai">Mumbai<svg class="pf-ring" viewBox="0 0 140 46" preserveAspectRatio="none" aria-hidden="true"><path pathLength="100" d="M9 24 C 6 8, 66 3, 114 7 C 137 10, 137 35, 111 41 C 80 47, 24 45, 10 34 C 5 29, 5 26, 8 22"/></svg></button>
-                    <button class="pf-opt" type="button" data-demo-place="delhi">Delhi<svg class="pf-ring" viewBox="0 0 140 46" preserveAspectRatio="none" aria-hidden="true"><path pathLength="100" d="M9 24 C 6 8, 66 3, 114 7 C 137 10, 137 35, 111 41 C 80 47, 24 45, 10 34 C 5 29, 5 26, 8 22"/></svg></button>
-                    <button class="pf-opt" type="button" data-demo-place="bengaluru">Bengaluru<svg class="pf-ring" viewBox="0 0 140 46" preserveAspectRatio="none" aria-hidden="true"><path pathLength="100" d="M9 24 C 6 8, 66 3, 114 7 C 137 10, 137 35, 111 41 C 80 47, 24 45, 10 34 C 5 29, 5 26, 8 22"/></svg></button>
-                  </div>
-                  <p class="pf-cache-line"><span id="cache-note" class="pf-cache-note"></span><button class="pf-refresh" type="button" id="pf-refresh" hidden>Refresh</button></p>
-                  <p id="locate-msg" class="pf-locate-msg" aria-live="polite"></p>
-                  <p id="dash-status" class="sr-only" role="status" aria-live="polite">Loading centres for Mumbai&hellip;</p>
                 </div>
-                <div class="pf-margin">
-                  <p class="pf-fill-this" aria-hidden="true">fill this</p>
-                  <span class="pf-done" aria-hidden="true"></span>
+                <div class="pf-detail-wrap">
+                  <label class="pf-detail-label" for="place-detail">Exact spot (optional) — house, street, landmark or pin code</label>
+                  <input id="place-detail" class="pf-detail-input" type="text" maxlength="120" autocomplete="off" spellcheck="false" placeholder="e.g. Near Shastri Nagar bus stop, 411004">
                 </div>
+                <p class="pf-error-note" id="pf-city-error" hidden>Please write your city or area, or tap Auto-detect.</p>
+                <p class="pf-cache-line"><span id="cache-note" class="pf-cache-note"></span></p>
+                <p id="locate-msg" class="pf-locate-msg" aria-live="polite"></p>
+                <p id="dash-status" class="sr-only" role="status" aria-live="polite"></p>
               </section>
 
               <!-- 3 · BUDGET -->
               <section class="pf-field pf-field-budget" id="pf-field-budget" aria-labelledby="pf-lbl-budget">
-                <div class="pf-main">
-                  <p class="pf-label" id="pf-lbl-budget">Budget</p>
+                <div class="pf-row-top">
+                  <label class="pf-label" id="pf-lbl-budget" for="budget-input">
+                    <span class="pf-num" aria-hidden="true">3.</span>
+                    <span class="pf-label-text">Coaching Budget</span>
+                    <span class="pf-req-tag">*</span>
+                    <span class="pf-done" aria-hidden="true">&#10003;</span>
+                  </label>
+                </div>
+                <div class="pf-budget-row">
                   <div class="pf-blank pf-amount-blank">
                     <span class="pf-rupee" aria-hidden="true">&#8377;</span>
-                    <label class="sr-only" for="budget-input">Coaching budget in rupees</label>
-                    <input id="budget-input" class="pf-answer pf-amount-input" type="text" inputmode="numeric" autocomplete="off" value="3,300" aria-describedby="budget-equivalent">
+                    <input id="budget-input" class="pf-answer pf-amount-input" type="text" inputmode="numeric" required autocomplete="off" placeholder="e.g. 3,300" value="3,300" aria-describedby="budget-equivalent" enterkeyhint="next" data-error="pf-budget-error">
                     <span class="pf-suffix" id="period-suffix">/ month</span>
-                    <span class="pf-pen-underline" aria-hidden="true"></span>
+                    <span class="pf-ink-line" aria-hidden="true"></span>
                   </div>
                   <div class="pf-period" role="group" aria-label="Budget period">
-                    <button type="button" class="pf-tick pf-period-btn is-active" id="period-monthly" aria-pressed="true"><span class="pf-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="100" d="M4 13.5 L9.5 19 L20.5 4.5"/></svg></span><span class="pf-tick-text">Monthly</span></button>
-                    <button type="button" class="pf-tick pf-period-btn" id="period-yearly" aria-pressed="false"><span class="pf-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="100" d="M4 13.5 L9.5 19 L20.5 4.5"/></svg></span><span class="pf-tick-text">Yearly</span></button>
-                  </div>
-                  <div class="pf-ruler" id="pf-ruler">
-                    <div class="pf-ruler-ticks" id="pf-ruler-ticks" aria-hidden="true"></div>
-                    <input id="budget-slider" class="pf-range" type="range" min="0" max="30000" step="100" value="3300" aria-label="Monthly coaching budget ruler">
-                    <div class="pf-ruler-labels" aria-hidden="true"><span class="pf-rlabel" style="left:3.333%">1k</span><span class="pf-rlabel" style="left:33.333%">10k</span><span class="pf-rlabel" style="left:66.667%">20k</span><span class="pf-rlabel is-last" style="left:100%">30k</span></div>
+                    <button type="button" class="pf-period-btn is-active" id="period-monthly" aria-pressed="true">Monthly</button>
+                    <span class="pf-period-sep" aria-hidden="true">/</span>
+                    <button type="button" class="pf-period-btn" id="period-yearly" aria-pressed="false">Yearly</button>
                   </div>
                 </div>
-                <div class="pf-margin">
-                  <p class="pf-pencil pf-eq" id="budget-equivalent">= &#8377;39,600 a year</p>
-                  <p class="pf-pencil pf-fit" id="fit-count" hidden></p>
-                  <span class="pf-done" aria-hidden="true"></span>
-                </div>
+                <p class="pf-meta-note"><span id="budget-equivalent">= &#8377;39,600 a year</span></p>
+                <p class="pf-error-note" id="pf-budget-error" hidden>Please enter a budget greater than &#8377;0.</p>
               </section>
 
               <!-- 4 · SUBJECTS -->
               <section class="pf-field pf-field-subjects" id="pf-field-subjects" aria-labelledby="pf-lbl-subjects">
-                <div class="pf-main">
-                  <p class="pf-label" id="pf-lbl-subjects">Subjects</p>
-                  <div class="pf-ticks pf-ticks-subjects" role="group" aria-labelledby="pf-lbl-subjects">
-                      <label class="pf-tick"><input type="checkbox" data-pf-subject="Maths"><span class="pf-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="100" d="M4 13.5 L9.5 19 L20.5 4.5"/></svg></span><span class="pf-tick-text">Maths</span></label>
-                      <label class="pf-tick"><input type="checkbox" data-pf-subject="Science"><span class="pf-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="100" d="M4 13.5 L9.5 19 L20.5 4.5"/></svg></span><span class="pf-tick-text">Science</span></label>
-                      <label class="pf-tick"><input type="checkbox" data-pf-subject="English"><span class="pf-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="100" d="M4 13.5 L9.5 19 L20.5 4.5"/></svg></span><span class="pf-tick-text">English</span></label>
-                      <label class="pf-tick"><input type="checkbox" data-pf-subject="Social Science"><span class="pf-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="100" d="M4 13.5 L9.5 19 L20.5 4.5"/></svg></span><span class="pf-tick-text">Social Science</span></label>
-                      <label class="pf-tick"><input type="checkbox" data-pf-subject="Hindi"><span class="pf-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="100" d="M4 13.5 L9.5 19 L20.5 4.5"/></svg></span><span class="pf-tick-text">Hindi</span></label>
-                      <label class="pf-tick"><input type="checkbox" data-pf-subject="Physics"><span class="pf-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="100" d="M4 13.5 L9.5 19 L20.5 4.5"/></svg></span><span class="pf-tick-text">Physics</span></label>
-                      <label class="pf-tick"><input type="checkbox" data-pf-subject="Chemistry"><span class="pf-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="100" d="M4 13.5 L9.5 19 L20.5 4.5"/></svg></span><span class="pf-tick-text">Chemistry</span></label>
-                      <label class="pf-tick"><input type="checkbox" data-pf-subject="Biology"><span class="pf-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="100" d="M4 13.5 L9.5 19 L20.5 4.5"/></svg></span><span class="pf-tick-text">Biology</span></label>
-                  </div>
+                <div class="pf-row-top">
+                  <label class="pf-label" id="pf-lbl-subjects" for="subjects-input">
+                    <span class="pf-num" aria-hidden="true">4.</span>
+                    <span class="pf-label-text">Subjects Needed</span>
+                    <span class="pf-req-tag">*</span>
+                    <span class="pf-done" aria-hidden="true">&#10003;</span>
+                  </label>
                 </div>
-                <div class="pf-margin"><span class="pf-done" aria-hidden="true"></span></div>
+                <details class="pf-slip" id="pf-slip-subjects">
+                  <summary class="pf-slip-toggle">
+                    <span class="pf-lbl-closed">+ pick</span>
+                    <span class="pf-lbl-open">&minus; hide</span>
+                  </summary>
+                  <div class="pf-slip-body">
+                    <div class="pf-ticks pf-ticks-subjects" role="group" aria-label="Choose subjects">
+                      <label class="pf-tick"><input type="checkbox" data-pf-subject="Maths"><span class="pf-bracket" aria-hidden="true"></span><span class="pf-tick-text">Maths</span></label>
+                      <label class="pf-tick"><input type="checkbox" data-pf-subject="Science"><span class="pf-bracket" aria-hidden="true"></span><span class="pf-tick-text">Science</span></label>
+                      <label class="pf-tick"><input type="checkbox" data-pf-subject="English"><span class="pf-bracket" aria-hidden="true"></span><span class="pf-tick-text">English</span></label>
+                      <label class="pf-tick"><input type="checkbox" data-pf-subject="Social Science"><span class="pf-bracket" aria-hidden="true"></span><span class="pf-tick-text">Social Science</span></label>
+                      <label class="pf-tick"><input type="checkbox" data-pf-subject="Hindi"><span class="pf-bracket" aria-hidden="true"></span><span class="pf-tick-text">Hindi</span></label>
+                      <label class="pf-tick"><input type="checkbox" data-pf-subject="Physics"><span class="pf-bracket" aria-hidden="true"></span><span class="pf-tick-text">Physics</span></label>
+                      <label class="pf-tick"><input type="checkbox" data-pf-subject="Chemistry"><span class="pf-bracket" aria-hidden="true"></span><span class="pf-tick-text">Chemistry</span></label>
+                      <label class="pf-tick"><input type="checkbox" data-pf-subject="Biology"><span class="pf-bracket" aria-hidden="true"></span><span class="pf-tick-text">Biology</span></label>
+                    </div>
+                  </div>
+                </details>
+                <div class="pf-blank">
+                  <input id="subjects-input" class="pf-answer pf-text-input" type="text" required placeholder="e.g. Maths, Science, Physics" autocomplete="off" spellcheck="false" maxlength="140" data-error="pf-subjects-error">
+                  <span class="pf-ink-line" aria-hidden="true"></span>
+                </div>
+                <p class="pf-error-note" id="pf-subjects-error" hidden>Please write the subjects you need.</p>
               </section>
 
-              <!-- 5 · ANYTHING ELSE -->
+              <!-- 5 · ANYTHING ELSE (HIGH PRIORITY FOR AI) -->
               <section class="pf-field pf-field-why" id="pf-field-why" aria-labelledby="pf-lbl-why">
-                <div class="pf-main">
-                  <p class="pf-label" id="pf-lbl-why">Anything else we should know?</p>
-                  <div class="pf-lines pf-lines-2">
-                    <span class="pf-line" aria-hidden="true"></span>
-                    <span class="pf-line" aria-hidden="true"></span>
-                    <label class="sr-only" for="why-input">Anything else we should know</label>
-                    <textarea id="why-input" class="pf-answer pf-why" rows="2" maxlength="180" placeholder="Class 10 Boards, Maths and Science..." autocomplete="off"></textarea>
-                    <span class="pf-pen-underline" aria-hidden="true"></span>
-                  </div>
+                <div class="pf-row-top">
+                  <label class="pf-label" id="pf-lbl-why" for="why-input">
+                    <span class="pf-num" aria-hidden="true">5.</span>
+                    <span class="pf-label-text">Anything Else</span>
+                    <span class="pf-req-tag">* important</span>
+                    <span class="pf-done" aria-hidden="true">&#10003;</span>
+                  </label>
+                  <span class="pf-why-count" id="pf-why-count" aria-live="off">0 / 180</span>
                 </div>
-                <div class="pf-margin pf-remarks">
-                  <p class="pf-remarks-head">Remarks</p>
-                  <div class="pf-stamps" id="pf-remarks" aria-live="polite"></div>
-                  <span class="pf-done" aria-hidden="true"></span>
+                <div class="pf-lines">
+                  <textarea id="why-input" class="pf-answer pf-why" rows="3" maxlength="180" required placeholder="Important: timings, road/commute preference, batch size, goals..." autocomplete="off" data-error="pf-why-error"></textarea>
+                  <span class="pf-ink-line" aria-hidden="true"></span>
                 </div>
+                <p class="pf-error-note" id="pf-why-error" hidden>Important: tell us your timings, batch preferences, or goals so the AI can rank properly.</p>
               </section>
 
             </div>
 
             <footer class="pf-foot">
-              <p class="pf-declare">I want centres that actually fit my budget.</p>
-              <div class="pf-foot-row">
-                <div class="pf-sign">
-                  <span class="pf-sign-line" aria-hidden="true"></span>
-                  <span class="pf-sign-label">Signature</span>
-                </div>
-                <div class="pf-submit">
-                  <p class="pf-stamp-note" id="pf-stamp-note">Find centres under &#8377;3,300</p>
-                  <button class="pf-stamp-btn" type="button" id="goto-results-btn">
-                    <span class="pf-stamp-text" id="pf-stamp-text">Find Centres</span>
-                    <span class="pf-stamp-spin" aria-hidden="true"></span>
-                  </button>
-                </div>
+              <div class="pf-submit">
+                <p class="pf-stamp-note" id="pf-stamp-note">Up to &#8377;3,300/mo</p>
+                <button class="pf-stamp-btn" type="submit" id="goto-results-btn">
+                  <span class="pf-stamp-text" id="pf-stamp-text">Find Centres</span>
+                  <span class="pf-stamp-spin" aria-hidden="true"></span>
+                </button>
               </div>
+              <p class="pf-fineprint">Honest-data note: locations are real (OpenStreetMap). Fees are never invented &mdash; only what you quote and type later.</p>
             </footer>
 
-          </div>
+            <img id="pf-logo-stamp" class="pf-logo-stamp" src="stamp-logo.webp?v=2" alt="FeeFit Verified stamp" width="160" height="160" hidden draggable="false">
+
+          </form>
         </div>
       </div>
-
-      <!-- PAGE 2: map + centres -->
-      <article class="paper-card results-card" id="results-card" aria-labelledby="results-title" hidden>
-        <div class="results-head">
-          <div>
-            <h2 id="results-title" class="results-title">Centres near <span id="result-place-label">—</span></h2>
-            <p class="results-sub"><strong id="result-count">No place searched yet</strong> <span id="result-source" class="result-source"></span></p>
-          </div>
-        </div>
-
-        <div class="results-tools">
-          <label class="tool-field tool-field-grow">Find by name
-            <input id="centre-filter" class="studio-input" type="search" placeholder="e.g. Aakash" autocomplete="off" spellcheck="false">
-          </label>
-          <label class="tool-field">Distance
-            <select id="radius-select" class="studio-select">
-              <option value="3">Within 3 km</option>
-              <option value="5" selected>Within 5 km</option>
-              <option value="10">Within 10 km</option>
-              <option value="15">Within 15 km</option>
-            </select>
-          </label>
-          <label class="tool-field">Sort
-            <select id="sort-select" class="studio-select">
-              <option value="distance" selected>Nearest first</option>
-              <option value="fee-asc">Fee: low to high</option>
-              <option value="fee-desc">Fee: high to low</option>
-              <option value="contact">Has phone/website first</option>
-            </select>
-          </label>
-        </div>
-
-        <div id="ai-summary" class="ai-answer" aria-live="polite" hidden></div>
-
-        <div class="results-grid">
-          <div class="map-box">
-            <div id="result-map" class="result-map" aria-label="Map showing coaching centres near you"></div>
-          </div>
-          <div class="list-box">
-            <div id="result-error" class="notice notice-error" role="alert" hidden></div>
-            <p class="list-hint">Type the fee you were quoted <span>→</span> verdict appears. Fees are yours only.</p>
-            <div id="results-list"></div>
-            <div id="results-empty" class="empty-state" hidden>
-              No centres mapped here. Try a wider distance or a nearby area.
-            </div>
-            <button class="row-btn" type="button" id="ai-summary-btn" hidden>AI: re-run analysis</button>
-          </div>
-        </div>
-      </article>
     </section>
 
-    <!-- YOUR MONTH + AI -->
-    <section class="studio-view" id="view-plan" data-view-panel="plan" aria-labelledby="plan-title">
-      <article class="paper-card">
-        <p class="card-eyebrow">Your month</p>
-        <h2 id="plan-title" class="studio-h2">Does it add up?</h2>
-        <div id="plan-list"></div>
-        <dl class="plan-rows">
-          <div><dt>Fees you added</dt><dd id="plan-fees">₹0</dd></div>
-          <div><dt>Travel</dt><dd id="plan-travel">₹0</dd></div>
-          <div class="plan-total"><dt>Month total</dt><dd id="plan-total">₹0</dd></div>
-          <div><dt>Your budget</dt><dd id="plan-budget">₹3,300</dd></div>
-          <div><dt>Verdict</dt><dd id="plan-verdict">—</dd></div>
-        </dl>
-        <div class="plan-assumptions">
-          <label>Class days / month <input id="trips-input" type="number" min="1" max="31" value="12" class="studio-input inline-input"></label>
-          <label>Travel ₹ / km <input id="perkm-input" type="number" min="0" step="1" value="8" class="studio-input inline-input"></label>
-          <label>Save for (₹) <input id="goal-input" type="number" min="0" step="500" placeholder="e.g. 10000" class="studio-input inline-input"></label>
-        </div>
-        <p class="field-help">Travel = 2 × km × class days × ₹ / km.</p>
-        <p id="plan-goal" class="plan-goal" aria-live="polite"></p>
-        <details class="how-details">
-          <summary>How the numbers work</summary>
-          <ul>
-            <li><strong>Centres</strong> — real places from OpenStreetMap.</li>
-            <li><strong>Distances</strong> — straight-line km from your place.</li>
-            <li><strong>Fees</strong> — only what you type. Never invented.</li>
-            <li><strong>AI</strong> — reads only this page's numbers and your line in step 3.</li>
-            <li><strong>Privacy</strong> — everything stays in this browser.</li>
-          </ul>
-          <p class="field-help">Sources: OpenStreetMap (ODbL) · Open-Meteo.</p>
-        </details>
-        <div class="plan-actions">
-          <button class="text-btn" type="button" data-goto="dashboard">← Change place or budget</button>
-          <button class="button-danger" type="button" id="clear-all">Delete my shortlist &amp; fees</button>
-        </div>
-      </article>
+    <!-- LIVE RESEARCH DESK: after Verified stamp — brief left, dustbin + PaperCrumple balls centre, flying topic cards right -->
+    <section class="studio-view rd-view" id="view-research" data-view-panel="research" aria-label="Live Research Desk" hidden>
+      <div class="rd-layout">
 
-      <article class="paper-card ai-simple" aria-labelledby="ai-title">
-        <p class="card-eyebrow">AI helper</p>
-        <h2 id="ai-title" class="studio-h2">Ask AI about your plan.</h2>
-        <p class="studio-lede small">Uses only the numbers on this page.</p>
-        <div class="chip-row" aria-label="Suggested questions">
-          <button class="chip" type="button" data-ai-question="Analyse my results and shortlist against my budget. What should I do first?">Analyse my situation</button>
-          <button class="chip" type="button" data-ai-question="Can I afford my shortlist this month? Explain in simple words.">Can I afford my shortlist?</button>
-          <button class="chip" type="button" data-ai-question="Which shortlisted centre is cheapest overall including travel? Why?">Cheapest including travel?</button>
-        </div>
-        <div class="ai-row">
-          <label class="sr-only" for="ai-question">Ask about your plan</label>
-          <input id="ai-question" class="studio-input" type="text" placeholder="Type your question…" maxlength="280">
-          <button class="btn-primary btn-small" type="button" id="ai-ask-btn">Ask AI</button>
-        </div>
-        <div id="ai-answer" class="ai-answer" aria-live="polite" hidden></div>
-        <details class="ai-provider">
-          <summary>AI provider (optional — paste your own key)</summary>
-          <label class="field-label" for="ai-preset">Provider</label>
-          <select id="ai-preset" class="studio-select">
-            <option value="pollinations">Pollinations — free, no key (default)</option>
-            <option value="tokenharbor">TokenHarbor — free models (DeepSeek / MiMo)</option>
-            <option value="tokenrouter">TokenRouter — free models</option>
-            <option value="groq">Groq</option>
-            <option value="openrouter">OpenRouter</option>
-            <option value="gemini">Gemini</option>
-            <option value="custom">Custom OpenAI-compatible gateway</option>
-          </select>
-          <div class="ai-provider-grid">
-            <div>
-              <label class="field-label" for="ai-endpoint">API base URL</label>
-              <input id="ai-endpoint" class="studio-input" type="url" placeholder="https://api.tokenrouter.com/v1" autocomplete="off">
-            </div>
-            <div>
-              <label class="field-label" for="ai-model">Model</label>
-              <input id="ai-model" class="studio-input" type="text" list="ai-model-options" placeholder="e.g. deepseek-v4.1-flash:free" autocomplete="off">
+        <!-- LEFT: User's verified enquiry info -->
+        <aside class="rd-left">
+          <div class="rd-brief-wrap">
+            <div class="rd-brief">
+              <img class="rd-brief-seal" src="stamp-logo.webp?v=2" alt="Verified FeeFit stamp" width="58" height="58" draggable="false">
+              <p class="rd-kicker">Verified Enquiry</p>
+              <h2 class="rd-brief-title">Your Brief</h2>
+              <dl class="rd-brief-list" id="rd-brief-list"></dl>
+              <div class="rd-metrics">
+                <div class="rd-metric"><b id="rd-m-sites">0</b><span>Sites read</span></div>
+                <div class="rd-metric"><b id="rd-m-centres">0</b><span>Centres</span></div>
+                <div class="rd-metric"><b id="rd-m-time">00:00</b><span>Elapsed</span></div>
+              </div>
+              <div class="rd-status-bar" id="rd-status-bar" role="status" aria-live="polite">
+                <span class="rd-status-dot" aria-hidden="true"></span>
+                <span id="rd-status-text">Preparing search&hellip;</span>
+              </div>
+              <button class="rd-result-btn" type="button" id="rd-result-btn" hidden>View Result &rarr;</button>
+              <div class="rd-brief-actions">
+                <a class="rd-link-btn" href="#dashboard">&larr; Edit form</a>
+                <button class="rd-link-btn" type="button" id="rd-rerun-btn">Re-run search</button>
+                <span class="rd-link-btn" aria-disabled="true" style="opacity:.65;cursor:default">Scam Finder &middot; Soon</span>
+              </div>
             </div>
           </div>
-          <datalist id="ai-model-options">
-            <option value="deepseek-v4.1-flash:free"></option>
-            <option value="mimo-v2.6-flash:free"></option>
-            <option value="deepseek/deepseek-v4.1-flash-1214-free"></option>
-            <option value="openrouter/free"></option>
-            <option value="gemini-flash-latest"></option>
-          </datalist>
-          <label class="field-label" for="ai-key">API key (browser only)</label>
-          <input id="ai-key" class="studio-input" type="password" placeholder="Paste key here" autocomplete="off">
-          <p id="ai-provider-status" class="copy-status" aria-live="polite"></p>
-          <div class="coach-context-body" id="coach-context-body" hidden></div>
-          <button class="row-btn" type="button" id="coach-refresh" hidden>Refresh context</button>
-          <div id="chat-log" class="chat-log" aria-live="polite" hidden></div>
-          <input id="chat-input" type="hidden">
-          <button class="btn-primary btn-small" type="button" id="chat-send" hidden>Ask AI</button>
-        </details>
-      </article>
+        </aside>
+
+        <!-- CENTRE: Active flying/unfolded note + bottom desk dustbin with crumpled 3D paper balls -->
+        <div class="rd-center">
+          <div class="rd-spotlight-slot" id="rd-spotlight-slot" aria-live="polite">
+            <p class="rd-idle-hint">Checking live maps, transit, websites &amp; AI&hellip; He&rsquo;ll toss each finished note up here.</p>
+          </div>
+          <div class="rd-scene-zone is-writing" id="rd-boy-scene" aria-label="Student writing notes at desk">
+            <!-- B&W Vector SVG: boy sitting at study table, writing notes, raising hand to toss each completed sheet upward -->
+            <svg class="rd-boy-svg" viewBox="0 0 320 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Boy sitting at a desk writing and throwing completed notes">
+              <!-- soft grounded desk shadow -->
+              <ellipse cx="160" cy="236" rx="126" ry="9" fill="#1b150f" opacity="0.14"/>
+
+              <!-- chair backrest peeking behind boy -->
+              <path d="M114 96 Q114 78 132 78 L188 78 Q206 78 206 96 L208 164 L112 164 Z" fill="#f7f2e7" stroke="#1b150f" stroke-width="2.5"/>
+              <line x1="126" y1="88" x2="194" y2="88" stroke="#1b150f" stroke-width="1.4" opacity="0.45"/>
+
+              <!-- boy torso (clean crisp B&W shirt) -->
+              <path d="M114 170 Q114 128 160 124 Q206 128 206 170 Z" fill="#ffffff" stroke="#1b150f" stroke-width="2.8" stroke-linejoin="round"/>
+              <!-- collar V -->
+              <path d="M144 127 L160 144 L176 127" fill="none" stroke="#1b150f" stroke-width="2.2" stroke-linejoin="round"/>
+              <!-- subtle shirt crease lines -->
+              <path d="M134 150 Q142 156 146 164" fill="none" stroke="#1b150f" stroke-width="1.5" opacity="0.45"/>
+              <path d="M186 150 Q178 156 174 164" fill="none" stroke="#1b150f" stroke-width="1.5" opacity="0.45"/>
+
+              <!-- boy neck -->
+              <rect x="150" y="114" width="20" height="15" rx="5" fill="#f7f2e7" stroke="#1b150f" stroke-width="2.4"/>
+
+              <!-- boy head (gently nods while writing) -->
+              <g class="rd-boy-head">
+                <!-- ears -->
+                <circle cx="129" cy="91" r="6.5" fill="#f7f2e7" stroke="#1b150f" stroke-width="2.2"/>
+                <circle cx="191" cy="91" r="6.5" fill="#f7f2e7" stroke="#1b150f" stroke-width="2.2"/>
+                <!-- face -->
+                <ellipse cx="160" cy="89" rx="30" ry="31" fill="#f7f2e7" stroke="#1b150f" stroke-width="2.8"/>
+                <!-- expressive tousled black ink hair -->
+                <path d="M128 84 Q124 54 156 50 Q176 47 188 60 Q196 68 192 84 Q182 70 166 72 Q152 74 142 66 Q135 76 128 84 Z" fill="#1b150f" stroke="#1b150f" stroke-width="2" stroke-linejoin="round"/>
+                <!-- hair tuft highlight stroke -->
+                <path d="M144 59 Q158 54 174 59" fill="none" stroke="#f7f2e7" stroke-width="1.6" stroke-linecap="round" opacity="0.5"/>
+                <!-- focused eyes looking down at paper -->
+                <circle cx="149" cy="92" r="2.7" fill="#1b150f"/>
+                <circle cx="171" cy="92" r="2.7" fill="#1b150f"/>
+                <!-- small focused brows -->
+                <path d="M142 84 Q149 82 155 85" fill="none" stroke="#1b150f" stroke-width="2" stroke-linecap="round"/>
+                <path d="M165 85 Q171 82 178 84" fill="none" stroke="#1b150f" stroke-width="2" stroke-linecap="round"/>
+                <!-- nose tick -->
+                <path d="M160 95 L158 101 L162 101" fill="none" stroke="#1b150f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                <!-- gentle determined smile -->
+                <path d="M153 108 Q160 113 167 108" fill="none" stroke="#1b150f" stroke-width="2" stroke-linecap="round"/>
+              </g>
+
+              <!-- study table legs -->
+              <rect x="44" y="176" width="12" height="60" rx="2" fill="#f7f2e7" stroke="#1b150f" stroke-width="2.5"/>
+              <rect x="264" y="176" width="12" height="60" rx="2" fill="#f7f2e7" stroke="#1b150f" stroke-width="2.5"/>
+              <!-- inner rear crossbar -->
+              <line x1="56" y1="212" x2="264" y2="212" stroke="#1b150f" stroke-width="2.4"/>
+              <line x1="68" y1="184" x2="252" y2="184" stroke="#1b150f" stroke-width="1.5" opacity="0.45"/>
+
+              <!-- tabletop surface (crisp 3/4 trapezoid in B&W) -->
+              <polygon points="48,150 272,150 296,174 24,174" fill="#f7f2e7" stroke="#1b150f" stroke-width="2.8" stroke-linejoin="round"/>
+              <!-- thick front slab edge of table -->
+              <rect x="24" y="174" width="272" height="11" rx="2" fill="#1b150f"/>
+              <!-- crisp highlight line along front edge -->
+              <line x1="30" y1="177" x2="290" y2="177" stroke="#f7f2e7" stroke-width="1.2" opacity="0.45"/>
+
+              <!-- neat stack of blank sheets on left of desk -->
+              <polygon points="46,162 86,158 94,168 54,172" fill="#ffffff" stroke="#1b150f" stroke-width="1.8"/>
+              <polygon points="48,158 88,154 96,164 56,168" fill="#ffffff" stroke="#1b150f" stroke-width="1.8"/>
+
+              <!-- small B&W pencil cup on far left -->
+              <path d="M58 140 L60 156 Q68 159 76 156 L78 140 Z" fill="#f7f2e7" stroke="#1b150f" stroke-width="2"/>
+              <ellipse cx="68" cy="140" rx="10" ry="3" fill="#ffffff" stroke="#1b150f" stroke-width="1.8"/>
+              <line x1="64" y1="140" x2="60" y2="124" stroke="#1b150f" stroke-width="2.4" stroke-linecap="round"/>
+              <line x1="71" y1="140" x2="75" y2="126" stroke="#1b150f" stroke-width="2.4" stroke-linecap="round"/>
+
+              <!-- active paper sheet on table where boy writes -->
+              <polygon points="122,155 204,155 212,171 114,171" fill="#ffffff" stroke="#1b150f" stroke-width="2.1"/>
+              <line x1="128" y1="160" x2="188" y2="160" stroke="#1b150f" stroke-width="1.2" opacity="0.5"/>
+              <line x1="125" y1="164" x2="196" y2="164" stroke="#1b150f" stroke-width="1.2" opacity="0.5"/>
+              <line x1="122" y1="168" x2="174" y2="168" stroke="#1b150f" stroke-width="1.2" opacity="0.5"/>
+
+              <!-- left forearm & hand steadying the sheet -->
+              <path d="M114 148 Q108 161 124 166" fill="none" stroke="#1b150f" stroke-width="9" stroke-linecap="round"/>
+              <path d="M114 148 Q108 161 124 166" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/>
+              <circle cx="128" cy="166" r="5.5" fill="#f7f2e7" stroke="#1b150f" stroke-width="2.1"/>
+
+              <!-- RIGHT ARM + PENCIL (scribbles while searching, raises UP to throw each sheet!) -->
+              <g class="rd-boy-arm" transform-origin="200 144">
+                <!-- forearm -->
+                <path d="M200 144 Q206 160 184 164" fill="none" stroke="#1b150f" stroke-width="9.5" stroke-linecap="round"/>
+                <path d="M200 144 Q206 160 184 164" fill="none" stroke="#ffffff" stroke-width="5.2" stroke-linecap="round"/>
+                <!-- hand -->
+                <circle cx="180" cy="164" r="5.8" fill="#f7f2e7" stroke="#1b150f" stroke-width="2.1"/>
+                <!-- angled writing pencil -->
+                <g class="rd-pencil">
+                  <line x1="176" y1="168" x2="194" y2="148" stroke="#1b150f" stroke-width="4" stroke-linecap="round"/>
+                  <line x1="176" y1="168" x2="193" y2="149" stroke="#f7f2e7" stroke-width="1.8" stroke-linecap="round"/>
+                  <circle cx="175" cy="169" r="1.4" fill="#1b150f"/>
+                </g>
+              </g>
+
+              <!-- tiny tossed sheet that zooms UP out of his raised hand on each card -->
+              <g class="rd-toss-sheet">
+                <rect x="172" y="88" width="28" height="34" rx="2" fill="#ffffff" stroke="#1b150f" stroke-width="2.2" transform="rotate(-14 186 105)"/>
+                <line x1="178" y1="98" x2="194" y2="94" stroke="#1b150f" stroke-width="1.3"/>
+                <line x1="180" y1="104" x2="196" y2="100" stroke="#1b150f" stroke-width="1.3"/>
+                <line x1="182" y1="110" x2="192" y2="107" stroke="#1b150f" stroke-width="1.3"/>
+              </g>
+            </svg>
+
+            <!-- interactive React Bits <PaperCrumple /> ball resting on right corner of table -->
+            <div class="rd-desk-ball" id="rd-bin-balls" title="Drag or crumple this note"></div>
+            <span class="rd-bin-caption" id="rd-scene-caption">Writing notes&hellip;</span>
+          </div>
+        </div>
+
+        <!-- RIGHT: Live filed topic cards -->
+        <aside class="rd-right" aria-label="AI Findings">
+          <div class="rd-panel-head">
+            <h2 class="rd-panel-title">Live Findings</h2>
+            <span class="rd-panel-count" id="rd-panel-count">0 filed</span>
+          </div>
+          <div class="rd-panel-list" id="rd-panel-list">
+            <p class="rd-panel-empty" id="rd-panel-empty">Notes fly here as the AI pulls live maps, transit, travel costs, and websites.</p>
+          </div>
+        </aside>
+
+      </div>
+    </section>
+
+    <!-- FULL RESULT DOSSIER: opened via "View Result →" once deep research completes -->
+    <section class="studio-view rs-view" id="view-result" data-view-panel="result" aria-label="Full Research Result" hidden>
+      <div class="rs-paper-wrap">
+        <article class="rs-paper" id="rs-content"></article>
+      </div>
     </section>
 
     <!-- SCAM FINDER: live AI desk — paste an offer, AI reads it from four angles and stamps a structured verdict; never declares a centre a scam -->
+    <!-- SCAM FINDER: simple paper desk — give a message, an image or a file; AI deep-researches the centre on public sites, reads the offer from four angles and stamps a result -->
     <section class="studio-view sf-view" id="view-scam" data-view-panel="scam" aria-labelledby="scam-title" hidden>
       <div class="sf-app" id="sf-app">
         <header class="sf-masthead">
@@ -359,20 +416,20 @@
         </header>
 
         <div class="sf-desk">
-          <!-- LEFT: the offer -->
+          <!-- LEFT: give us the message, an image or a file -->
           <div class="sf-left">
             <article class="sf-sheet sf-sheet-form">
               <div class="sf-sheet-head">
                 <span class="sf-num-tag" aria-hidden="true">1</span>
                 <div>
-                  <h3 class="sf-sheet-title">Drop the offer here</h3>
-                  <p class="sf-sheet-sub">Paste the WhatsApp message, ad or fee slip. The AI reads it live.</p>
+                  <h3 class="sf-sheet-title">Drop it here</h3>
+                  <p class="sf-sheet-sub">Paste their message. Add a screenshot or a file if you have one. We research the centre and check the offer.</p>
                 </div>
               </div>
 
               <label class="sf-sr" for="scam-offer">Paste the message, ad or fee offer from the coaching centre</label>
               <div class="sf-well sf-well-offer">
-                <textarea id="scam-offer" class="sf-offer" rows="6" maxlength="3000" spellcheck="false" placeholder="Paste the message here… e.g. “Admission open! 100% result guaranteed. Pay today in cash and get 20% off…”"></textarea>
+                <textarea id="scam-offer" class="sf-offer" rows="6" maxlength="3000" spellcheck="false" placeholder="Paste the WhatsApp message, ad or fee offer here… e.g. “Admission open! 100% result guaranteed. Pay today in cash and get 20% off…”"></textarea>
                 <div class="sf-well-foot">
                   <span class="sf-count" id="sf-count">0 / 3000</span>
                   <span class="sf-well-actions">
@@ -382,6 +439,22 @@
                 </div>
               </div>
 
+              <label class="sf-upload" for="sf-files" id="sf-drop">
+                <input id="sf-files" class="sf-sr" type="file" multiple accept="image/*,.pdf,.txt,.md,.csv,.json">
+                <span class="sf-upload-ico" aria-hidden="true">+</span>
+                <span class="sf-upload-text"><b>Add image or file</b> <em>optional — screenshot, photo, fee slip, PDF, text file</em></span>
+              </label>
+              <div class="sf-file-list" id="sf-file-list" hidden></div>
+              <span class="sf-file-note" id="sf-file-note" role="status" aria-live="polite"></span>
+
+              <label class="sf-field" for="scam-centre">
+                <span class="sf-mini-label">Centre name <em>optional — helps us research the centre</em></span>
+                <span class="sf-well sf-well-input">
+                  <input id="scam-centre" type="text" maxlength="80" placeholder="Name of the coaching centre" autocomplete="off">
+                  <span class="sf-found-tag" id="sf-centre-found" hidden>read by AI</span>
+                </span>
+              </label>
+
               <div class="sf-samples">
                 <span class="sf-mini-label">No message handy? Load a sample:</span>
                 <div class="sf-sample-row">
@@ -390,49 +463,18 @@
                 </div>
               </div>
 
-              <div class="sf-field-grid">
-                <label class="sf-field" for="scam-centre">
-                  <span class="sf-mini-label">Centre name <em>optional</em></span>
-                  <span class="sf-well sf-well-input">
-                    <input id="scam-centre" type="text" maxlength="80" placeholder="Name in the message" autocomplete="off">
-                    <span class="sf-found-tag" id="sf-centre-found" hidden>read by AI</span>
-                  </span>
-                </label>
-                <label class="sf-field" for="scam-fee">
-                  <span class="sf-mini-label">Quoted fee (₹ / month) <em>optional</em></span>
-                  <span class="sf-well sf-well-input sf-well-fee">
-                    <span class="sf-rupee" aria-hidden="true">₹</span>
-                    <input id="scam-fee" type="number" min="0" step="50" inputmode="numeric" placeholder="0">
-                    <span class="sf-found-tag" id="sf-fee-found" hidden>found by AI</span>
-                  </span>
-                </label>
-              </div>
-
-              <div class="sf-fee-strip">
-                <span class="sf-stamp sf-stamp-idle" id="scam-fee-verdict">Add fee to compare</span>
-                <span class="sf-budget-note" id="sf-budget-note"></span>
-              </div>
-
-              <div class="sf-context">
-                <p class="sf-mini-label sf-context-title">Other things you noticed <em>tap any that happened — optional</em></p>
-                <div class="sf-flag-cloud" id="scam-checklist" role="group" aria-label="Other warning signs you noticed"></div>
-              </div>
-
               <div class="sf-run-row">
                 <button type="button" class="sf-cta" id="scam-ai-btn">
                   <span class="sf-cta-dot" aria-hidden="true"></span>
-                  <span id="scam-ai-btn-label">Scan this offer with AI</span>
+                  <span id="scam-ai-btn-label">Check this offer</span>
                   <span class="sf-cta-arrow" aria-hidden="true">→</span>
                 </button>
-                <button type="button" class="sf-press-btn sf-auto-pill is-on" id="sf-auto-btn" aria-pressed="true" title="Scan automatically when you paste or change something">
-                  <span class="sf-auto-dot" aria-hidden="true"></span> Auto-scan
-                </button>
               </div>
-              <p class="sf-privacy-line"><span class="sf-privacy-dot" aria-hidden="true"></span>Your text goes only to the AI models on this app’s server. Keys never reach this page.</p>
+              <p class="sf-privacy-line"><span class="sf-privacy-dot" aria-hidden="true"></span>Your message and files go only to the AI models on this app’s server. Keys never reach this page.</p>
             </article>
           </div>
 
-          <!-- RIGHT: the AI desk output -->
+          <!-- RIGHT: the boy at the desk + AI read -->
           <div class="sf-right">
             <article class="sf-sheet sf-sheet-board" id="sf-board">
               <div class="sf-board-head">
@@ -440,10 +482,119 @@
                   <span class="sf-num-tag sf-num-tag-ink" aria-hidden="true">2</span>
                   <div>
                     <h3 class="sf-sheet-title">The AI read</h3>
-                    <p class="sf-sheet-sub" id="sf-board-sub">Seven AI passes, four angles, one stamped sheet.</p>
+                    <p class="sf-sheet-sub" id="sf-board-sub">He writes notes, throws each one up, and stamps your result.</p>
                   </div>
                 </div>
               </div>
+
+              <!-- the boy at the desk: writing, then throwing one note per finding -->
+              <div class="sf-scene" id="sf-scene" hidden>
+                <div class="sf-scene-thrown" id="sf-scene-thrown" aria-live="polite"></div>
+                <div class="rd-scene-zone is-writing sf-boy" id="sf-boy-scene" aria-hidden="true">
+                  <svg class="rd-boy-svg" viewBox="0 0 320 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Boy sitting at a desk writing and throwing completed notes">
+              <!-- soft grounded desk shadow -->
+              <ellipse cx="160" cy="236" rx="126" ry="9" fill="#1b150f" opacity="0.14"/>
+
+              <!-- chair backrest peeking behind boy -->
+              <path d="M114 96 Q114 78 132 78 L188 78 Q206 78 206 96 L208 164 L112 164 Z" fill="#f7f2e7" stroke="#1b150f" stroke-width="2.5"/>
+              <line x1="126" y1="88" x2="194" y2="88" stroke="#1b150f" stroke-width="1.4" opacity="0.45"/>
+
+              <!-- boy torso (clean crisp B&W shirt) -->
+              <path d="M114 170 Q114 128 160 124 Q206 128 206 170 Z" fill="#ffffff" stroke="#1b150f" stroke-width="2.8" stroke-linejoin="round"/>
+              <!-- collar V -->
+              <path d="M144 127 L160 144 L176 127" fill="none" stroke="#1b150f" stroke-width="2.2" stroke-linejoin="round"/>
+              <!-- subtle shirt crease lines -->
+              <path d="M134 150 Q142 156 146 164" fill="none" stroke="#1b150f" stroke-width="1.5" opacity="0.45"/>
+              <path d="M186 150 Q178 156 174 164" fill="none" stroke="#1b150f" stroke-width="1.5" opacity="0.45"/>
+
+              <!-- boy neck -->
+              <rect x="150" y="114" width="20" height="15" rx="5" fill="#f7f2e7" stroke="#1b150f" stroke-width="2.4"/>
+
+              <!-- boy head (gently nods while writing) -->
+              <g class="rd-boy-head">
+                <!-- ears -->
+                <circle cx="129" cy="91" r="6.5" fill="#f7f2e7" stroke="#1b150f" stroke-width="2.2"/>
+                <circle cx="191" cy="91" r="6.5" fill="#f7f2e7" stroke="#1b150f" stroke-width="2.2"/>
+                <!-- face -->
+                <ellipse cx="160" cy="89" rx="30" ry="31" fill="#f7f2e7" stroke="#1b150f" stroke-width="2.8"/>
+                <!-- expressive tousled black ink hair -->
+                <path d="M128 84 Q124 54 156 50 Q176 47 188 60 Q196 68 192 84 Q182 70 166 72 Q152 74 142 66 Q135 76 128 84 Z" fill="#1b150f" stroke="#1b150f" stroke-width="2" stroke-linejoin="round"/>
+                <!-- hair tuft highlight stroke -->
+                <path d="M144 59 Q158 54 174 59" fill="none" stroke="#f7f2e7" stroke-width="1.6" stroke-linecap="round" opacity="0.5"/>
+                <!-- focused eyes looking down at paper -->
+                <circle cx="149" cy="92" r="2.7" fill="#1b150f"/>
+                <circle cx="171" cy="92" r="2.7" fill="#1b150f"/>
+                <!-- small focused brows -->
+                <path d="M142 84 Q149 82 155 85" fill="none" stroke="#1b150f" stroke-width="2" stroke-linecap="round"/>
+                <path d="M165 85 Q171 82 178 84" fill="none" stroke="#1b150f" stroke-width="2" stroke-linecap="round"/>
+                <!-- nose tick -->
+                <path d="M160 95 L158 101 L162 101" fill="none" stroke="#1b150f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                <!-- gentle determined smile -->
+                <path d="M153 108 Q160 113 167 108" fill="none" stroke="#1b150f" stroke-width="2" stroke-linecap="round"/>
+              </g>
+
+              <!-- study table legs -->
+              <rect x="44" y="176" width="12" height="60" rx="2" fill="#f7f2e7" stroke="#1b150f" stroke-width="2.5"/>
+              <rect x="264" y="176" width="12" height="60" rx="2" fill="#f7f2e7" stroke="#1b150f" stroke-width="2.5"/>
+              <!-- inner rear crossbar -->
+              <line x1="56" y1="212" x2="264" y2="212" stroke="#1b150f" stroke-width="2.4"/>
+              <line x1="68" y1="184" x2="252" y2="184" stroke="#1b150f" stroke-width="1.5" opacity="0.45"/>
+
+              <!-- tabletop surface (crisp 3/4 trapezoid in B&W) -->
+              <polygon points="48,150 272,150 296,174 24,174" fill="#f7f2e7" stroke="#1b150f" stroke-width="2.8" stroke-linejoin="round"/>
+              <!-- thick front slab edge of table -->
+              <rect x="24" y="174" width="272" height="11" rx="2" fill="#1b150f"/>
+              <!-- crisp highlight line along front edge -->
+              <line x1="30" y1="177" x2="290" y2="177" stroke="#f7f2e7" stroke-width="1.2" opacity="0.45"/>
+
+              <!-- neat stack of blank sheets on left of desk -->
+              <polygon points="46,162 86,158 94,168 54,172" fill="#ffffff" stroke="#1b150f" stroke-width="1.8"/>
+              <polygon points="48,158 88,154 96,164 56,168" fill="#ffffff" stroke="#1b150f" stroke-width="1.8"/>
+
+              <!-- small B&W pencil cup on far left -->
+              <path d="M58 140 L60 156 Q68 159 76 156 L78 140 Z" fill="#f7f2e7" stroke="#1b150f" stroke-width="2"/>
+              <ellipse cx="68" cy="140" rx="10" ry="3" fill="#ffffff" stroke="#1b150f" stroke-width="1.8"/>
+              <line x1="64" y1="140" x2="60" y2="124" stroke="#1b150f" stroke-width="2.4" stroke-linecap="round"/>
+              <line x1="71" y1="140" x2="75" y2="126" stroke="#1b150f" stroke-width="2.4" stroke-linecap="round"/>
+
+              <!-- active paper sheet on table where boy writes -->
+              <polygon points="122,155 204,155 212,171 114,171" fill="#ffffff" stroke="#1b150f" stroke-width="2.1"/>
+              <line x1="128" y1="160" x2="188" y2="160" stroke="#1b150f" stroke-width="1.2" opacity="0.5"/>
+              <line x1="125" y1="164" x2="196" y2="164" stroke="#1b150f" stroke-width="1.2" opacity="0.5"/>
+              <line x1="122" y1="168" x2="174" y2="168" stroke="#1b150f" stroke-width="1.2" opacity="0.5"/>
+
+              <!-- left forearm & hand steadying the sheet -->
+              <path d="M114 148 Q108 161 124 166" fill="none" stroke="#1b150f" stroke-width="9" stroke-linecap="round"/>
+              <path d="M114 148 Q108 161 124 166" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/>
+              <circle cx="128" cy="166" r="5.5" fill="#f7f2e7" stroke="#1b150f" stroke-width="2.1"/>
+
+              <!-- RIGHT ARM + PENCIL (scribbles while searching, raises UP to throw each sheet!) -->
+              <g class="rd-boy-arm" transform-origin="200 144">
+                <!-- forearm -->
+                <path d="M200 144 Q206 160 184 164" fill="none" stroke="#1b150f" stroke-width="9.5" stroke-linecap="round"/>
+                <path d="M200 144 Q206 160 184 164" fill="none" stroke="#ffffff" stroke-width="5.2" stroke-linecap="round"/>
+                <!-- hand -->
+                <circle cx="180" cy="164" r="5.8" fill="#f7f2e7" stroke="#1b150f" stroke-width="2.1"/>
+                <!-- angled writing pencil -->
+                <g class="rd-pencil">
+                  <line x1="176" y1="168" x2="194" y2="148" stroke="#1b150f" stroke-width="4" stroke-linecap="round"/>
+                  <line x1="176" y1="168" x2="193" y2="149" stroke="#f7f2e7" stroke-width="1.8" stroke-linecap="round"/>
+                  <circle cx="175" cy="169" r="1.4" fill="#1b150f"/>
+                </g>
+              </g>
+
+              <!-- tiny tossed sheet that zooms UP out of his raised hand on each card -->
+              <g class="rd-toss-sheet">
+                <rect x="172" y="88" width="28" height="34" rx="2" fill="#ffffff" stroke="#1b150f" stroke-width="2.2" transform="rotate(-14 186 105)"/>
+                <line x1="178" y1="98" x2="194" y2="94" stroke="#1b150f" stroke-width="1.3"/>
+                <line x1="180" y1="104" x2="196" y2="100" stroke="#1b150f" stroke-width="1.3"/>
+                <line x1="182" y1="110" x2="192" y2="107" stroke="#1b150f" stroke-width="1.3"/>
+              </g>
+            </svg>
+                </div>
+                <span class="sf-scene-caption" id="sf-scene-caption">Writing notes…</span>
+              </div>
+
               <div class="sf-pipeline" id="sf-pipeline" hidden></div>
               <div class="sf-result" id="sf-result" aria-live="polite"></div>
             </article>
@@ -456,6 +607,9 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="demo-centres.js"></script>
   <script src="scam-finder.js"></script>
+  <script src="stamp-3d.js"></script>
+  <script src="research-bin.js"></script>
+  <script src="research-desk-app.js"></script>
   <script src="studio.js"></script>
 </body>
 </html>
