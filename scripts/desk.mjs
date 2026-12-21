@@ -994,7 +994,7 @@ export async function runDeskResearch(input, emit, opts = {}) {
       if (!url || seenUrl.includes(url) || BLOCKED_HOST.test(url)) return;
       if (/\.(docx?|pptx?|xlsx?|zip|mp4|jpg|png|webp)(\?|$)/i.test(url)) return;
       const h = hostOf(url);
-      if ((hostCounts[h] || 0) >= 5) return;
+      if ((hostCounts[h] || 0) >= 12) return;
       seenUrl.push(url);
       candidateUrls.push({ url, title: title || h, centreName, done: false });
     };
@@ -1012,7 +1012,7 @@ export async function runDeskResearch(input, emit, opts = {}) {
           hasHypeWords: !!p.hasHypeWords, centreName: p.centreName || '',
         });
         if (!AGGREGATOR_HOST_RE.test(p.host)) {
-          (p.subLinks || []).slice(0, 3).forEach((sl) => addUrl(sl.url, sl.title, p.centreName || ''));
+          (p.subLinks || []).slice(0, 5).forEach((sl) => addUrl(sl.url, sl.title, p.centreName || ''));
         }
       }
     });
@@ -1040,7 +1040,8 @@ export async function runDeskResearch(input, emit, opts = {}) {
       seenUrl,
       hostCounts,
       pagesRead,
-      nextReportAt: Math.max(12, pagesRead.length + 12),
+      expansionWaves: 0,
+      nextReportAt: Math.max(15, pagesRead.length + 15),
       interimCount: 0,
       stats,
     };
@@ -1068,7 +1069,7 @@ export async function runDeskResearch(input, emit, opts = {}) {
       if (!url || state.seenUrl.includes(url) || BLOCKED_HOST.test(url)) return;
       if (/\.(docx?|pptx?|xlsx?|zip|mp4|jpg|png|webp)(\?|$)/i.test(url)) return;
       const h = hostOf(url);
-      if ((hostCounts[h] || 0) >= 5) return;
+      if ((hostCounts[h] || 0) >= 12) return;
       state.seenUrl.push(url);
       state.candidateUrls.push({ url, title: title || h, centreName, done: false });
     };
@@ -1118,7 +1119,7 @@ export async function runDeskResearch(input, emit, opts = {}) {
         const fetched = await Promise.all(batch.map((c) => readPage(c.url).then((p) => ({ ...p, centreName: c.centreName }))));
         fetched.forEach((p) => {
           if (state.pagesRead.length < MAX_READ_TARGET && isRelevantPage(p, cityAscii, classExam, subjects)) {
-            if ((hostCounts[p.host] || 0) >= 5) return;
+            if ((hostCounts[p.host] || 0) >= 12) return;
             hostCounts[p.host] = (hostCounts[p.host] || 0) + 1;
             state.pagesRead.push({
               url: p.url, host: p.host, title: p.title,
@@ -1128,7 +1129,7 @@ export async function runDeskResearch(input, emit, opts = {}) {
             });
             stats.sitesRead = state.pagesRead.length;
             if (!AGGREGATOR_HOST_RE.test(p.host)) {
-              (p.subLinks || []).slice(0, 3).forEach((sl) => addUrl(sl.url, sl.title, p.centreName || ''));
+              (p.subLinks || []).slice(0, 5).forEach((sl) => addUrl(sl.url, sl.title, p.centreName || ''));
             }
           }
         });
@@ -1202,6 +1203,44 @@ export async function runDeskResearch(input, emit, opts = {}) {
           }
         }
       }
+    }
+
+    // Follow-up deep query wave: if initial queries are exhausted before deep target, let AI spin up next-wave queries
+    // covering nearby neighbourhoods, PDF fee brochures, scholarship tests, and student review threads.
+    if (
+      state.pagesRead.length < 220 &&
+      state.queryCursor >= state.queryObjs.length &&
+      !state.candidateUrls.some((c) => !c.done) &&
+      (state.expansionWaves || 0) < 3 &&
+      !cancelled()
+    ) {
+      state.expansionWaves = (state.expansionWaves || 0) + 1;
+      progress(`Expanding search into neighbouring areas, fee brochures & student reviews around ${cityAscii}...`);
+      const knownList = state.centres.slice(0, 15).map((c) => c.name).join(', ');
+      let nextQueries = [
+        `${cityAscii} ${classExam} coaching fees brochure pdf`,
+        `${placeAscii} nearby tuition teachers ${subjects}`,
+        `${cityAscii} ${subjects} coaching student reviews`,
+        `affordable coaching classes ${cityAscii} ${classExam}`,
+        `${cityAscii} coaching scholarship admission test fees`,
+      ];
+      if (pool.length) {
+        const expRes = await aiCall('subagent', [
+          { role: 'system', content: 'Generate 10 fresh, hyper-targeted web search queries to find more local coaching classes, fee brochures/PDFs, batch schedules, and honest student reviews in the target Indian city. Return strict JSON only: {"queries":["query 1","query 2",...]}.' },
+          { role: 'user', content: `City: ${cityAscii}, Spot: ${placeAscii}, Exam: ${classExam}, Subjects: ${subjects}, Notes: ${notes}, Already found centres: ${knownList}` },
+        ], { maxTokens: 450, temperature: 0.4, timeoutMs: 8000 }).catch(() => null);
+        const expParsed = expRes && expRes.ok ? parseJsonLoose(expRes.text) : null;
+        if (Array.isArray(expParsed?.queries) && expParsed.queries.length) {
+          nextQueries = expParsed.queries.map((q) => asciiPlace(String(q || '').trim())).filter(Boolean).slice(0, 12);
+        }
+      }
+      const existingQ = new Set(state.queryObjs.map((x) => x.q.toLowerCase()));
+      nextQueries.forEach((q) => {
+        if (q && !existingQ.has(q.toLowerCase())) {
+          existingQ.add(q.toLowerCase());
+          state.queryObjs.push({ q, centreName: '' });
+        }
+      });
     }
 
     state.stats = { ...stats };
