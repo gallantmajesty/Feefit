@@ -30,8 +30,9 @@ const SEARX_HTML = [
 ];
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
 const BLOCKED_HOST = /(facebook\.com|instagram\.com|twitter\.com|x\.com|linkedin\.com|youtube\.com|youtu\.be|pinterest\.|tiktok\.com|amazon\.|flipkart\.|play\.google\.com|apps\.apple\.com|google\.com\/maps)/i;
-const MAX_READ_TARGET = 90;
+const MAX_READ_TARGET = 320;
 const MAX_TRAVEL_KM = 10;
+const asciiPlace = (s) => String(s || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').trim();
 const CLEAN_USER_TEXT = (s) => String(s || '')
   .replace(/\bAPIs?\b/gi, 'live data')
   .replace(/\b\d+\s*\/\s*300\b/g, '')
@@ -460,19 +461,81 @@ async function analyzeBriefIntuition({ baseBrief, classExam, subjects, placeName
   }
 }
 
-async function ensureCoords(placeName, lat, lon) {
-  if (Number.isFinite(lat) && Number.isFinite(lon) && (lat !== 0 || lon !== 0)) return { lat, lon };
-  const first = placeName.split(',')[0].trim();
-  const tries = [...new Set([placeName.trim(), first].filter(Boolean))];
-  for (const q of tries) {
+function normalizePlaceTypos(raw) {
+  return String(raw || '')
+    .replace(/\bchock\b/gi, 'chowk')
+    .replace(/\bchowck\b/gi, 'chowk')
+    .replace(/\bstn\b/gi, 'station')
+    .replace(/\brd\b/gi, 'road')
+    .replace(/\bnr\b/gi, 'near')
+    .replace(/\bopp\b/gi, 'opposite')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+async function ensureCoords(placeName, lat, lon, pool = []) {
+  if (Number.isFinite(lat) && Number.isFinite(lon) && (lat !== 0 || lon !== 0)) {
+    const city = String(placeName || '').split(',')[0].trim();
+    return { lat, lon, city };
+  }
+  const clean = normalizePlaceTypos(placeName);
+  const commaParts = clean.split(',').map((s) => s.trim()).filter(Boolean);
+  const words = clean.replace(/,/g, ' ').split(/\s+/).filter((w) => w.length >= 3);
+  const wordPairs = [];
+  for (let i = 0; i < words.length - 1; i++) wordPairs.push(words[i] + ' ' + words[i + 1]);
+  // Try full phrase, comma parts, trailing words (often city name like "kalyan"), then pairs.
+  const openMeteoTries = [...new Set([
+    clean,
+    ...commaParts,
+    ...words.slice().reverse(),
+    ...wordPairs.slice().reverse(),
+  ].filter((x) => x && x.length >= 3))];
+
+  let cityFallback = null;
+  for (const q of openMeteoTries) {
     try {
-      const d = await fetchJson('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(q) + '&count=5&language=en&format=json', {}, 7000);
+      const d = await fetchJson('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(q) + '&count=5&language=en&format=json', {}, 6000);
       const hits = Array.isArray(d?.results) ? d.results : [];
-      // Prefer an Indian match: locality names repeat worldwide, and a wrong-city
-      // origin makes every distance in the result meaningless (e.g. "23 km away").
       const hit = hits.find((h) => h.country_code === 'IN') || hits[0];
-      if (hit) return { lat: hit.latitude, lon: hit.longitude };
+      if (hit) {
+        cityFallback = { lat: hit.latitude, lon: hit.longitude, city: hit.name || q };
+        // If the full phrase or first part matched directly, return immediately.
+        if (q === clean || q === commaParts[0]) return cityFallback;
+        break;
+      }
     } catch { /* next try */ }
+  }
+
+  // Try Nominatim for exact landmark / neighbourhood precision (e.g., "Lal Chowk Kalyan")
+  for (const nq of [...new Set([clean + ', India', commaParts.join(', ')].filter(Boolean))].slice(0, 2)) {
+    try {
+      const hits = await nominatimSearch('https://nominatim.openstreetmap.org/search?q=' + encodeURIComponent(nq) + '&format=jsonv2&limit=1&countrycodes=in&addressdetails=1');
+      const hit = Array.isArray(hits) ? hits[0] : null;
+      if (hit && Number.isFinite(Number(hit.lat)) && Number.isFinite(Number(hit.lon))) {
+        const a = hit.address || {};
+        return {
+          lat: Number(hit.lat),
+          lon: Number(hit.lon),
+          city: a.city || a.town || a.suburb || cityFallback?.city || commaParts[0] || clean,
+        };
+      }
+    } catch { /* next */ }
+  }
+
+  if (cityFallback) return cityFallback;
+
+  // Last-resort AI location resolution if both geocoders returned nothing
+  if (pool.length && clean.length >= 3) {
+    try {
+      const res = await callWithFallback(pool, 0, [
+        { role: 'system', content: 'Resolve an Indian locality/landmark/city name (even with spelling typos) to approximate coordinates. Return strict JSON only: {"city":"canonical city/town name","lat":0,"lon":0}. If completely unrecognizable return {"city":"","lat":0,"lon":0}.' },
+        { role: 'user', content: `Place: "${placeName}"` },
+      ], { maxTokens: 120, temperature: 0.1, timeoutMs: 8000 });
+      const parsed = res && res.ok ? parseJsonLoose(res.text) : null;
+      if (parsed && Number.isFinite(Number(parsed.lat)) && Number.isFinite(Number(parsed.lon)) && (Number(parsed.lat) !== 0 || Number(parsed.lon) !== 0)) {
+        return { lat: Number(parsed.lat), lon: Number(parsed.lon), city: String(parsed.city || clean).trim() };
+      }
+    } catch { /* ignore */ }
   }
   return null;
 }
@@ -573,13 +636,11 @@ async function searchWeb(query) {
   const add = (list) => {
     for (const r of list || []) {
       if (!r.url || seen.has(r.url) || BLOCKED_HOST.test(r.url)) continue;
-      if (/\.(pdf|docx?|pptx?|xlsx?)(\?|$)/i.test(r.url)) continue;
+      if (/\.(docx?|pptx?|xlsx?|zip|mp4|jpg|png|webp)(\?|$)/i.test(r.url)) continue;
       seen.add(r.url);
       out.push(r);
     }
   };
-  // Every engine at once (all SearXNG instances + DuckDuckGo lite), one short
-  // round. A slow or blocked engine no longer delays the others.
   const tasks = SEARX_HTML.map((base) =>
     fetchText(base + '/search?q=' + encodeURIComponent(query), { headers: { 'Accept-Language': 'en-IN,en;q=0.8' } }, 6000)
       .then(parseSearxHtml).catch(() => [])
@@ -590,7 +651,7 @@ async function searchWeb(query) {
         const res = [];
         const re = /<a[^>]+class="result-link"[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
         let m;
-        while ((m = re.exec(html)) && res.length < 10) {
+        while ((m = re.exec(html)) && res.length < 12) {
           const url = decodeHtml(m[1]);
           const title = stripTags(m[2]).slice(0, 120);
           if (/^https?:/.test(url) && title) res.push({ title, url, host: hostOf(url) });
@@ -599,24 +660,75 @@ async function searchWeb(query) {
       }).catch(() => [])
   );
   (await Promise.all(tasks)).forEach(add);
-  return out.slice(0, 12);
+  return out.slice(0, 18);
+}
+
+const SUBLINK_RE = /(fee|fees|course|batch|class|jee|neet|cet|board|cbse|icse|science|math|about|contact|brochure|program|faculty|result|admission|syllabus|branch|centre|center|timing|schedule|review)/i;
+const SPAM_JUNK_RE = /\b(ifsc|swift code|dragon|tango|casino|lottery|betting|horoscope|zodiac|recipe|bitcoin|crypto|lyrics|wallpaper|ringtone|pincode of.*branch)\b/i;
+const EDU_SIGNAL_RE = /\b(coach|tuition|class|classes|tutorial|academy|institute|study|faculty|batch|student|fee|fees|jee|neet|cet|board|cbse|icse|syllabus|course|admission|exam|test series|demo|scholarship|review|weather|rain|traffic|commute|metro|station|bus)\b/i;
+
+function isRelevantPage(page, cityAscii, classExam, subjects) {
+  if (!page || !page.ok || page.chars < 80) return false;
+  const hay = (page.title + ' ' + page.text).toLowerCase();
+  if (SPAM_JUNK_RE.test(page.title.toLowerCase()) && !EDU_SIGNAL_RE.test(hay)) return false;
+  if (SPAM_JUNK_RE.test(hay) && !/coach|tuition|academy|institute|jee|neet|cbse/i.test(hay)) return false;
+  if (EDU_SIGNAL_RE.test(hay)) return true;
+  const cityLow = asciiPlace(cityAscii).toLowerCase();
+  if (cityLow.length >= 3 && hay.includes(cityLow)) return true;
+  const subjTokens = (classExam + ' ' + subjects).toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 4);
+  return subjTokens.some((w) => hay.includes(w));
 }
 
 async function readPage(url) {
   try {
-    const html = await fetchText(url, {
-      headers: { Accept: 'text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.5', 'Accept-Language': 'en-IN,en;q=0.8' },
+    const raw = await fetchText(url, {
+      headers: { Accept: 'text/html,application/xhtml+xml,application/pdf,text/plain;q=0.9,*/*;q=0.5', 'Accept-Language': 'en-IN,en;q=0.8' },
       redirect: 'follow',
     }, 6000);
-    const title = stripTags((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '').slice(0, 120) || hostOf(url);
-    const bodyMatch = html.match(/<main[\s\S]*?<\/main>/i) || html.match(/<body[\s\S]*?<\/body>/i);
-    const chunk = (bodyMatch ? bodyMatch[0] : html)
-      .replace(/<(script|style|noscript|svg|template|iframe|nav|footer|header)[^>]*>[\s\S]*?<\/\1>/gi, ' ');
-    const text = stripTags(chunk).slice(0, 4000);
+    let title = hostOf(url);
+    let text = '';
+    let subLinks = [];
+    if (/\.pdf(\?|$)/i.test(url) || raw.startsWith('%PDF-')) {
+      // Extract readable parenthesized strings / plain text lines from PDF documents
+      const chunks = [];
+      const re = /\(([^()\\]{4,160})\)/g;
+      let m;
+      while ((m = re.exec(raw)) && chunks.length < 180) {
+        const clean = m[1].replace(/[^\x20-\x7E]/g, ' ').replace(/\s+/g, ' ').trim();
+        if (clean.length >= 4 && /[a-zA-Z]{3}/.test(clean)) chunks.push(clean);
+      }
+      text = chunks.join(' ').slice(0, 4000);
+      title = decodeURIComponent(url.split('/').pop() || hostOf(url)).slice(0, 120);
+    } else {
+      title = stripTags((raw.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '').slice(0, 120) || hostOf(url);
+      const bodyMatch = raw.match(/<main[\s\S]*?<\/main>/i) || raw.match(/<body[\s\S]*?<\/body>/i);
+      const chunk = (bodyMatch ? bodyMatch[0] : raw)
+        .replace(/<(script|style|noscript|svg|template|iframe|nav|footer|header)[^>]*>[\s\S]*?<\/\1>/gi, ' ');
+      text = stripTags(chunk).slice(0, 4000);
+      // Harvest relevant internal subpages & brochures on the same host
+      try {
+        const base = new URL(url);
+        const linkRe = /<a[^>]+href=["']([^"'#]+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+        const seenSub = new Set();
+        let lm;
+        while ((lm = linkRe.exec(raw)) && subLinks.length < 6) {
+          const href = decodeHtml(lm[1]).trim();
+          const label = stripTags(lm[2]).slice(0, 80);
+          if (!href || href.startsWith('mailto:') || href.startsWith('tel:') || href.startsWith('javascript:')) continue;
+          const resolved = new URL(href, base);
+          if (resolved.hostname !== base.hostname) continue;
+          if (!SUBLINK_RE.test(resolved.pathname + ' ' + label)) continue;
+          const full = resolved.toString();
+          if (full === url || seenSub.has(full)) continue;
+          seenSub.add(full);
+          subLinks.push({ url: full, title: label || resolved.pathname });
+        }
+      } catch { /* ignore malformed base */ }
+    }
     const feeMentions = [...new Set([...text.matchAll(/(?:₹|Rs\.?\s*|INR\s*)\d[\d,]{2,6}/gi)].map((m) => m[0].trim()))].slice(0, 4);
     const ratingMentions = [...new Set([...text.matchAll(/\b([345]\.\d)\s*(?:\/\s*5|out of 5|stars?)\b/gi)].map((m) => m[1] + '/5'))].slice(0, 2);
     const hasHypeWords = /\b(100%|guaranteed|rank\s*#?1|no\.?\s*1|assured|limited\s+seats|hurry)\b/i.test(text);
-    return { ok: true, url, host: hostOf(url), title, text, chars: text.length, feeMentions, ratingMentions, hasHypeWords };
+    return { ok: true, url, host: hostOf(url), title, text, chars: text.length, feeMentions, ratingMentions, hasHypeWords, subLinks };
   } catch (e) {
     return { ok: false, url, host: hostOf(url), error: e.name === 'AbortError' ? 'timeout' : String(e.message || e) };
   }
@@ -655,20 +767,28 @@ function computeTravelModes(km, days = 20) {
 export async function runDeskResearch(input, emit, opts = {}) {
   const cancelled = opts.cancelled || (() => false);
   const t0 = Date.now();
-  const sessionId = crypto.randomBytes(6).toString('hex');
+  const baseStartedAt = Number(input?.startedAtMs) || t0;
+  const phase = String(input?.phase || 'all');
+  const sessionId = (input?.state && input.state.sessionId) || crypto.randomBytes(6).toString('hex');
   const pool = buildFastPool();
 
   const classExam = String(input?.classExam || '').trim();
-  const placeName = String(input?.place?.name || '').trim();
-  const placeDetail = String(input?.place?.detail || '').trim();
-  const cityShort = placeName.split(',')[0].trim() || placeName;
+  const rawPlaceName = String(input?.place?.name || '').trim();
+  const placeName = normalizePlaceTypos(rawPlaceName) || rawPlaceName;
+  const placeDetail = normalizePlaceTypos(String(input?.place?.detail || '').trim());
   const budget = Math.max(0, Math.round(Number(input?.budgetMonthly) || 0));
   const subjects = String(input?.subjects || '').trim();
   const notes = String(input?.notes || '').trim();
 
   const isServerless = !!process.env.VERCEL;
-  const stats = { centresFound: 0, sitesSearched: 0, sitesRead: 0, aiCalls: 0 };
-  const progress = (text) => emit({ t: 'progress', text: CLEAN_USER_TEXT(text), stats: { ...stats }, elapsedMs: Date.now() - t0 });
+  const stIn = input?.state || {};
+  const stats = {
+    centresFound: stIn.centres?.length || 0,
+    sitesSearched: stIn.stats?.sitesSearched || 0,
+    sitesRead: stIn.pagesRead?.length || 0,
+    aiCalls: stIn.stats?.aiCalls || 0,
+  };
+  const progress = (text) => emit({ t: 'progress', text: CLEAN_USER_TEXT(text), stats: { ...stats }, elapsedMs: Date.now() - baseStartedAt });
 
   let leaderIdx = 0;
   const aiCall = async (kind, messages, opts = {}) => {
@@ -692,299 +812,401 @@ export async function runDeskResearch(input, emit, opts = {}) {
     return res || { ok: false, text: '' };
   };
 
-  emit({ t: 'start', sessionId, place: placeName, budget, classExam, subjects });
-  progress(`Reading what you wrote — sizing up ${classExam || 'your goals'} near ${cityShort} within ${fmtINR(budget)}/mo...`);
-
-  const coords = await ensureCoords([placeName, placeDetail].filter(Boolean).join(' '), Number(input?.place?.lat), Number(input?.place?.lon));
-  if (cancelled()) return;
-
   const rules = 'You are FeeFit (Student Budget Coach). Honest-data rule: NEVER invent fees, Google ratings, pass rates, or centre names not present in the provided data. Mention a fee or rating ONLY when explicitly quoted from a read public page and mark it "unconfirmed public page". Return concise, structured output with zero fluff. Think like a sharp, practical senior mentor using your own gut and real evidence: first understand what truly matters to this exact student (their Anything-else notes outrank everything), then pick and rank the best options considering subject/exam fit, commute comfort (weather, air quality, terrain, transit), honest reviews vs marketing hype, and budget room. Never use the word "API" in any output text.';
-  const baseBrief = [
-    `Class / Exam: ${classExam}`,
-    `Location: ${placeName}`,
-    `Exact spot (use this for distance and commute): ${placeDetail || '(not given — use the area above)'}`,
-    `Exact coordinates: ${coords ? `${coords.lat}, ${coords.lon}` : '(not resolved)'}`,
-    `Budget: ${fmtINR(budget)} / month`,
-    `Subjects: ${subjects}`,
-    `IMPORTANT STUDENT PREFERENCES (HIGH PRIORITY): ${notes}`,
-  ].join('\n');
 
-  // First: let the AI read the brief intuitively and pick its own search angles.
-  const intuition = await analyzeBriefIntuition({ baseBrief, classExam, subjects, placeName, cityShort, budget, notes, aiCall });
-  if (cancelled()) return;
-  progress(intuition.gutThought);
+  let state = null;
 
-  /* ===== Multi-source discovery: maps + web directories + dual AI subagents + demo snapshot ===== */
-  const earlyPages = [];
-  const [climate, terrain, aqi, wiki, centresRaw, transitRaw] = await Promise.all([
-    fetchClimate(coords),
-    fetchTerrain(coords),
-    fetchAirQuality(coords),
-    fetchCityWiki(placeName),
-    (async () => {
-      if (!coords) return { list: [], src: 'none' };
-      const aiPromise = aiDiscoveryCentres({ placeName, cityShort, classExam, subjects, notes, coords, pool, timeoutMs: isServerless ? 14000 : 20000 })
-        .catch(() => []);
-      const webPromise = (async () => {
-        try {
-          const web = await discoverCentresOnWeb({
-            placeName, cityShort, classExam, subjects,
-            extraQueries: intuition.customQueries,
-            coords, pool, deadline: Date.now() + (isServerless ? 11000 : 14000),
-          });
-          if (Array.isArray(web.pages)) earlyPages.push(...web.pages);
-          return web.list || [];
-        } catch { return []; }
-      })();
-      const osmPromise = overpassCentres(coords).catch(() => []);
-      const geoPromise = geoapifyCentres(coords).catch(() => []);
-      const demoList = loadDemoFallback(placeName, coords) || [];
+  /* ========================================================================
+     PHASE 1: DISCOVER (resolve any Indian place + multi-source centre sweep)
+     ======================================================================== */
+  if (phase === 'discover' || phase === 'all') {
+    emit({ t: 'start', sessionId, place: placeName, budget, classExam, subjects });
+    progress(`Reading what you wrote — sizing up ${classExam || 'your goals'} near ${placeName} within ${fmtINR(budget)}/mo...`);
 
-      const [aiList, webList, osmList, geoList] = await Promise.all([aiPromise, webPromise, osmPromise, geoPromise]);
-      if (cancelled()) return { list: [], src: 'none' };
-
-      let combined = mergeCentres([osmList, webList, geoList, aiList, demoList]);
-      // If map + web + AI returned fewer than 10 options, also run a quick Nominatim sweep so local classes aren't missed.
-      if (combined.length < 10) {
-        const nomList = await nominatimCentres(coords).catch(() => []);
-        combined = mergeCentres([combined, nomList]);
-      }
-
-      const sourcesUsed = [];
-      if (osmList.length) sourcesUsed.push('neighbourhood map');
-      if (webList.length) sourcesUsed.push('web directories');
-      if (aiList.length) sourcesUsed.push('AI discovery');
-      if (demoList.length) sourcesUsed.push('city map snapshot');
-      return {
-        list: combined,
-        src: sourcesUsed.length ? sourcesUsed.join(' + ') : 'local discovery',
-      };
-    })(),
-    (async () => {
-      let stations = [], busCount = 0;
-      if (coords) {
-        const tq = `[out:json][timeout:14];(
-          node["railway"~"station|halt|subway_entrance"](around:6000,${coords.lat},${coords.lon});
-          node["station"~"subway|metro"](around:6000,${coords.lat},${coords.lon});
-          node["highway"="bus_stop"](around:1500,${coords.lat},${coords.lon});
-        );out tags 60;`;
-        const els = await overpassQuery(tq);
-        if (els && els.length) {
-          const seen = new Set();
-          els.forEach((el) => {
-            const t = el.tags || {};
-            if (t.highway === 'bus_stop') { busCount++; return; }
-            const name = (t.name || '').trim();
-            if (!name || seen.has(name.toLowerCase())) return;
-            seen.add(name.toLowerCase());
-            stations.push({
-              name,
-              kind: t.station === 'subway' || t.station === 'metro' || t.railway === 'subway_entrance' ? 'Metro' : 'Train',
-              distanceKm: Math.round(haversineKm(coords.lat, coords.lon, el.lat, el.lon) * 10) / 10,
-            });
-          });
-          stations.sort((a, b) => a.distanceKm - b.distanceKm);
-          stations = stations.slice(0, 6);
-        }
-      }
-      return { stations, busCount };
-    })(),
-  ]);
-  if (cancelled()) return;
-
-  const wantsCompetitiveAdult = /\b(cat|mba|clat|law|upsc|ias|ips|gate|ese|gre|gmat|sat|ielts|toefl|ssc|bank|ibps|rbi|ca|cs|cma|nda|cds)\b/i.test(`${classExam} ${subjects} ${notes}`);
-  const offExamBrand = /\b(t\.?\s*i\.?\s*m\.?\s*e\.?|career launcher|ims\b|jamboree|endeavor|made easy|vajiram|drishti|vision ias|mahendra|oliveboard|adda247|testbook)\b/i;
-  let centres = (centresRaw.list || []).filter((c) => {
-    if (!(Number(c.distanceKm) <= MAX_TRAVEL_KM)) return false;
-    if (!wantsCompetitiveAdult && offExamBrand.test(c.name)) return false;
-    return true;
-  });
-  stats.centresFound = centres.length;
-  const { stations, busCount } = transitRaw;
-  const curW = climate?.current;
-  const daily = climate?.daily || {};
-  const climateDays = (daily.time || []).map((dt, i) => ({
-    day: new Date(dt).toLocaleDateString('en-IN', { weekday: 'short' }),
-    min: Math.round(daily.temperature_2m_min?.[i] ?? 0),
-    max: Math.round(daily.temperature_2m_max?.[i] ?? 0),
-    rain: Math.round(daily.precipitation_probability_max?.[i] ?? 0),
-  }));
-
-  if (centres.length) {
-    progress(`Spotted ${centres.length} coaching options around ${cityShort} — now checking real websites, reviews & fee hints so good local batches don't slip past...`);
-  } else {
-    progress(`Searching harder across public directories & local listings around ${cityShort}...`);
-  }
-
-  const hadFarOnly = !centres.length && (centresRaw.list || []).length > 0;
-  emit({
-    t: 'card', id: 'centres', tag: 'CENTRES',
-    title: centres.length ? `${centres.length} Coaching Options Within ${MAX_TRAVEL_KM} km` : (hadFarOnly ? `No Centres Within ${MAX_TRAVEL_KM} km` : 'Still Searching Nearby'),
-    summary: centres.length
-      ? trunc(`Closest: ${centres[0].name} (${fmtKm(centres[0].distanceKm)}), plus ${centres.slice(1, 5).map((c) => c.name).join(', ')}. Checking which ones genuinely match your subjects.`, 170)
-      : hadFarOnly
-        ? `Some centres exist farther out, though none mapped within ${MAX_TRAVEL_KM} km of ${cityShort} for a sensible daily commute.`
-        : `Initial map sweep was quiet around ${cityShort} — continuing deeper web checks for local classes.`,
-    bullets: centres.slice(0, 3).map((c) => `${c.name} (${fmtKm(c.distanceKm)})`),
-    source: centresRaw.src,
-  });
-
-  emit({
-    t: 'card', id: 'climate', tag: 'WEATHER & AIR',
-    title: curW ? `${Math.round(curW.temperature_2m)}°C · ${aqi ? `AQI ${aqi.aqi}` : 'Live'}` : 'Weather & Air',
-    summary: curW
-      ? `Humidity ${curW.relative_humidity_2m}%, wind ${curW.wind_speed_10m} km/h. ${terrain ? `Terrain: ${terrain.kind} (${terrain.centerM}m).` : ''}`
-      : 'Local weather & air quality checked for daily commute.',
-    bullets: [aqi ? `AQI ${aqi.aqi} (${aqi.band})` : null, terrain ? `Elevation ${terrain.centerM}m · ${terrain.reliefM}m swing` : null].filter(Boolean),
-    source: 'Live weather & terrain',
-  });
-
-  /* ===== Deep Web Reading: custom queries + top candidate websites, fees & student reviews ===== */
-  const queryObjs = [
-    ...intuition.customQueries.map((q) => ({ q, centreName: '' })),
-    { q: `${classExam} ${subjects} coaching classes ${cityShort}`, centreName: '' },
-    { q: `best coaching classes near ${placeName} ${subjects} fees reviews`, centreName: '' },
-    { q: `${cityShort} weather rain traffic commute`, centreName: '' },
-  ];
-  centres.slice(0, 12).forEach((c) => {
-    queryObjs.push({ q: `"${c.name}" ${cityShort} ${classExam} fees reviews`, centreName: c.name });
-  });
-
-  const candidateUrls = [];
-  const seenUrl = new Set();
-  const pagesRead = [];
-  earlyPages.forEach((p) => {
-    if (p.url && !seenUrl.has(p.url)) {
-      seenUrl.add(p.url);
-      pagesRead.push(p);
-    }
-  });
-  stats.sitesRead = pagesRead.length;
-
-  const addUrl = (url, title, centreName = '') => {
-    if (!url || seenUrl.has(url) || BLOCKED_HOST.test(url)) return;
-    if (/\.(pdf|docx?|pptx?|xlsx?)(\?|$)/i.test(url)) return;
-    seenUrl.add(url);
-    candidateUrls.push({ url, title: title || hostOf(url), centreName, done: false });
-  };
-  centres.forEach((c) => {
-    if (c.website && /^https?:\/\//.test(c.website)) addUrl(c.website, c.name + ' (official)', c.name);
-  });
-
-  let readAttempts = 0;
-  const interimReports = [];
-  let nextReportAt = pagesRead.length + 6;
-  const emitInterimReport = async (upto) => {
-    const snap = pagesRead.slice(0, upto);
-    const n = snap.length;
-    if (!n || cancelled()) return;
-    const feePages = snap.filter((p) => p.feeMentions.length).length;
-    const ratePages = snap.filter((p) => p.ratingMentions.length).length;
-    const lines = snap.slice(-10).map((p) => `- ${p.host}: ${trunc(p.title, 70)}${p.feeMentions.length ? ' | fee: ' + p.feeMentions.join(',') : ''}${p.ratingMentions.length ? ' | rating: ' + p.ratingMentions.join(',') : ''}`).join('\n');
-    let summary = `Checked ${n} public pages so far — ${feePages} mention fees and ${ratePages} mention student ratings.`;
-    let thought = `Reading through ${snap.slice(-2).map((p) => p.host).join(' & ')} for fee honesty and batch fit...`;
-    try {
-      const res = await aiCall('subagent', [
-        { role: 'system', content: 'You are an intuitive student mentor sharing your live gut thoughts while reading coaching pages. Return strict JSON only: {"thought":"1 casual first-person sentence of what caught your eye (max 22 words)","summary":"2 short plain-text sentences summarizing real clues from these pages (max 42 words)"}. Use ONLY given titles/notes. Never invent fees or ratings. Never use the word "API" or counters like "X/300".' },
-        { role: 'user', content: `Student: ${classExam}, ${subjects}, near ${placeName}, budget ${fmtINR(budget)}/mo.\nFocus: ${intuition.focusNote}\nNewest pages read:\n${lines}` },
-      ], { maxTokens: 160, temperature: 0.35, timeoutMs: 10000 });
-      const parsed = res && res.ok ? parseJsonLoose(res.text) : null;
-      if (parsed?.thought) thought = CLEAN_USER_TEXT(parsed.thought);
-      if (parsed?.summary) summary = trunc(CLEAN_USER_TEXT(parsed.summary), 220);
-    } catch { /* keep natural fallback */ }
-    progress(thought);
-    const card = {
-      t: 'card', id: 'interim_' + (interimReports.length + 1), tag: 'AI GUT NOTE',
-      title: `Noticing patterns across ${n} pages`,
-      summary,
-      bullets: snap.slice(-3).map((p) => `${p.host}: ${trunc(p.title, 48)}`),
-      source: 'Live reading',
-    };
-    interimReports.push(card);
-    emit(card);
-  };
-
-  const drainReads = async (maxAttempts) => {
-    let spent = 0;
-    while (spent < maxAttempts && pagesRead.length < MAX_READ_TARGET && Date.now() < crawlDeadline) {
-      if (cancelled()) return;
-      const batch = candidateUrls.filter((c) => !c.done).slice(0, 6);
-      if (!batch.length) break;
-      batch.forEach((c) => { c.done = true; });
-      readAttempts += batch.length;
-      spent += batch.length;
-      const fetched = await Promise.all(batch.map((c) => readPage(c.url).then((p) => ({ ...p, centreName: c.centreName }))));
-      fetched.forEach((p) => {
-        if (p.ok && p.chars > 80 && pagesRead.length < MAX_READ_TARGET) {
-          pagesRead.push(p);
-          stats.sitesRead = pagesRead.length;
-        }
-      });
-      if (pagesRead.length >= nextReportAt && !cancelled() && Date.now() < crawlDeadline) {
-        await emitInterimReport(pagesRead.length);
-        nextReportAt = pagesRead.length + 8;
-      }
-    }
-  };
-
-  const crawlStart = Date.now();
-  const crawlDeadline = isServerless ? Math.min(crawlStart + 10000, t0 + 28000) : crawlStart + 26000;
-
-  const gutLines = [
-    `Checking student reviews and fee pages around ${cityShort}...`,
-    `Looking past ad headlines to see which institutes actually teach ${subjects || classExam}...`,
-    `Scanning local listings and coaching sites to make sure smaller neighbourhood classes aren't missed...`,
-    `Comparing batch reviews, transparency, and commute reality...`,
-  ];
-  let gutCursor = 0;
-  for (let i = 0; i < queryObjs.length && pagesRead.length < MAX_READ_TARGET && Date.now() < crawlDeadline; i += 4) {
+    const coords = await ensureCoords([placeName, placeDetail].filter(Boolean).join(' '), Number(input?.place?.lat), Number(input?.place?.lon), pool);
     if (cancelled()) return;
-    const batchQ = queryObjs.slice(i, i + 4);
-    if (gutCursor < gutLines.length && (i === 0 || i % 8 === 0)) progress(gutLines[gutCursor++]);
-    const resultsArr = await Promise.all(batchQ.map((x) => searchWeb(x.q)));
-    stats.sitesSearched += batchQ.length;
-    resultsArr.forEach((list, k) => {
-      list.forEach((r) => addUrl(r.url, r.title, batchQ[k].centreName));
-    });
-    await drainReads(12);
-  }
-  if (pagesRead.length < MAX_READ_TARGET && candidateUrls.some((c) => !c.done) && readAttempts < 120 && Date.now() < crawlDeadline) {
-    progress(`Digging through a few more review & fee pages before weighing the options...`);
-    await drainReads(14);
-  }
+    const cityShort = (coords && coords.city) || placeName.split(',')[0].trim() || placeName;
+    const cityAscii = asciiPlace(cityShort) || asciiPlace(placeName);
+    const placeAscii = asciiPlace(placeName);
 
-  // Secondary discovery sweep: catch any coaching centres mentioned inside general directory/review pages we just read!
-  if (pool.length && pagesRead.length && !cancelled() && (!isServerless || Date.now() < t0 + 30000)) {
-    const generalDigest = pagesRead
-      .filter((p) => !p.centreName)
-      .slice(0, 10)
-      .map((p) => `--- ${p.title} (${p.host})\n${trunc(String(p.text || '').replace(/\s+/g, ' '), 1600)}`)
-      .join('\n');
-    if (generalDigest) {
-      progress(`Double-checking read directory pages so no hidden local tuition class gets overlooked...`);
-      const extraRes = await aiCall('subagent', [
-        { role: 'system', content: 'Extract any specific coaching/tuition centre names in the provided text that fit the student. Return strict JSON only: {"centres":[{"name":"exact name","area":"locality if mentioned"}]}. Max 20. Never invent names.' },
-        { role: 'user', content: `Student: ${classExam}, ${subjects}, near ${placeName} (${cityShort}).\nPages:\n${generalDigest}` },
-      ], { maxTokens: 700, temperature: 0.2, timeoutMs: isServerless ? 7000 : 15000 }).catch(() => null);
-      const extraParsed = extraRes && extraRes.ok ? parseJsonLoose(extraRes.text) : null;
-      const extraCands = Array.isArray(extraParsed?.centres) ? extraParsed.centres : [];
-      if (extraCands.length) {
-        const extraGeo = await geocodeNamedCentres(extraCands, {
-          cityShort,
-          coords,
-          existingNames: centres.map((c) => c.name),
-          deadline: Date.now() + (isServerless ? 5000 : 10000),
-          limit: isServerless ? 6 : 10,
-        }).catch(() => []);
-        if (extraGeo.length) {
-          centres = mergeCentres([centres, extraGeo]);
-          stats.centresFound = centres.length;
+    const baseBrief = [
+      `Class / Exam: ${classExam}`,
+      `Location: ${placeName}`,
+      `Exact spot (use this for distance and commute): ${placeDetail || '(not given — use the area above)'}`,
+      `Exact coordinates: ${coords ? `${coords.lat}, ${coords.lon}` : '(not resolved)'}`,
+      `Budget: ${fmtINR(budget)} / month`,
+      `Subjects: ${subjects}`,
+      `IMPORTANT STUDENT PREFERENCES (HIGH PRIORITY): ${notes}`,
+    ].join('\n');
+
+    const intuition = await analyzeBriefIntuition({ baseBrief, classExam, subjects, placeName: placeAscii, cityShort: cityAscii, budget, notes, aiCall });
+    if (cancelled()) return;
+    progress(intuition.gutThought);
+
+    const earlyPages = [];
+    const [climate, terrain, aqi, wiki, centresRaw, transitRaw] = await Promise.all([
+      fetchClimate(coords),
+      fetchTerrain(coords),
+      fetchAirQuality(coords),
+      fetchCityWiki(cityAscii !== placeAscii ? `${cityAscii}, ${placeAscii}` : cityAscii),
+      (async () => {
+        if (!coords) return { list: [], src: 'none' };
+        const aiPromise = aiDiscoveryCentres({ placeName: placeAscii, cityShort: cityAscii, classExam, subjects, notes, coords, pool, timeoutMs: isServerless ? 13000 : 20000 })
+          .catch(() => []);
+        const webPromise = (async () => {
+          try {
+            const web = await discoverCentresOnWeb({
+              placeName: placeAscii, cityShort: cityAscii, classExam, subjects,
+              extraQueries: intuition.customQueries,
+              coords, pool, deadline: Date.now() + (isServerless ? 11000 : 15000),
+            });
+            if (Array.isArray(web.pages)) earlyPages.push(...web.pages);
+            return web.list || [];
+          } catch { return []; }
+        })();
+        const osmPromise = overpassCentres(coords).catch(() => []);
+        const geoPromise = geoapifyCentres(coords).catch(() => []);
+        const demoList = loadDemoFallback(placeName, coords) || [];
+
+        const [aiList, webList, osmList, geoList] = await Promise.all([aiPromise, webPromise, osmPromise, geoPromise]);
+        if (cancelled()) return { list: [], src: 'none' };
+
+        let combined = mergeCentres([osmList, webList, geoList, aiList, demoList]);
+        if (combined.length < 10) {
+          const nomList = await nominatimCentres(coords).catch(() => []);
+          combined = mergeCentres([combined, nomList]);
         }
+
+        const sourcesUsed = [];
+        if (osmList.length) sourcesUsed.push('neighbourhood map');
+        if (webList.length) sourcesUsed.push('web directories');
+        if (aiList.length) sourcesUsed.push('AI discovery');
+        if (demoList.length) sourcesUsed.push('city map snapshot');
+        return {
+          list: combined,
+          src: sourcesUsed.length ? sourcesUsed.join(' + ') : 'local discovery',
+        };
+      })(),
+      (async () => {
+        let stations = [], busCount = 0;
+        if (coords) {
+          const tq = `[out:json][timeout:14];(
+            node["railway"~"station|halt|subway_entrance"](around:6000,${coords.lat},${coords.lon});
+            node["station"~"subway|metro"](around:6000,${coords.lat},${coords.lon});
+            node["highway"="bus_stop"](around:1500,${coords.lat},${coords.lon});
+          );out tags 60;`;
+          const els = await overpassQuery(tq);
+          if (els && els.length) {
+            const seen = new Set();
+            els.forEach((el) => {
+              const t = el.tags || {};
+              if (t.highway === 'bus_stop') { busCount++; return; }
+              const name = (t.name || '').trim();
+              if (!name || seen.has(name.toLowerCase())) return;
+              seen.add(name.toLowerCase());
+              stations.push({
+                name,
+                kind: t.station === 'subway' || t.station === 'metro' || t.railway === 'subway_entrance' ? 'Metro' : 'Train',
+                distanceKm: Math.round(haversineKm(coords.lat, coords.lon, el.lat, el.lon) * 10) / 10,
+              });
+            });
+            stations.sort((a, b) => a.distanceKm - b.distanceKm);
+            stations = stations.slice(0, 6);
+          }
+        }
+        return { stations, busCount };
+      })(),
+    ]);
+    if (cancelled()) return;
+
+    const wantsCompetitiveAdult = /\b(cat|mba|clat|law|upsc|ias|ips|gate|ese|gre|gmat|sat|ielts|toefl|ssc|bank|ibps|rbi|ca|cs|cma|nda|cds)\b/i.test(`${classExam} ${subjects} ${notes}`);
+    const offExamBrand = /\b(t\.?\s*i\.?\s*m\.?\s*e\.?|career launcher|ims\b|jamboree|endeavor|made easy|vajiram|drishti|vision ias|mahendra|oliveboard|adda247|testbook)\b/i;
+    const centres = (centresRaw.list || []).filter((c) => {
+      if (!(Number(c.distanceKm) <= MAX_TRAVEL_KM)) return false;
+      if (!wantsCompetitiveAdult && offExamBrand.test(c.name)) return false;
+      return true;
+    });
+    stats.centresFound = centres.length;
+
+    const { stations, busCount } = transitRaw;
+    const curW = climate?.current || null;
+    const daily = climate?.daily || {};
+    const climateDays = (daily.time || []).map((dt, i) => ({
+      day: new Date(dt).toLocaleDateString('en-IN', { weekday: 'short' }),
+      min: Math.round(daily.temperature_2m_min?.[i] ?? 0),
+      max: Math.round(daily.temperature_2m_max?.[i] ?? 0),
+      rain: Math.round(daily.precipitation_probability_max?.[i] ?? 0),
+    }));
+
+    const hadFarOnly = !centres.length && (centresRaw.list || []).length > 0;
+    emit({
+      t: 'card', id: 'centres', tag: 'CENTRES',
+      title: centres.length ? `${centres.length} Coaching Options Within ${MAX_TRAVEL_KM} km` : (hadFarOnly ? `No Centres Within ${MAX_TRAVEL_KM} km` : 'Still Searching Nearby'),
+      summary: centres.length
+        ? trunc(`Closest: ${centres[0].name} (${fmtKm(centres[0].distanceKm)}), plus ${centres.slice(1, 5).map((c) => c.name).join(', ')}. Checking which ones genuinely match your subjects.`, 170)
+        : hadFarOnly
+          ? `Some centres exist farther out, though none mapped within ${MAX_TRAVEL_KM} km of ${cityAscii} for a sensible daily commute.`
+          : `Initial map sweep was quiet around ${cityAscii} — digging deeper across directories & reviews for local classes.`,
+      bullets: centres.slice(0, 3).map((c) => `${c.name} (${fmtKm(c.distanceKm)})`),
+      source: centresRaw.src,
+    });
+
+    emit({
+      t: 'card', id: 'climate', tag: 'WEATHER & AIR',
+      title: curW ? `${Math.round(curW.temperature_2m)}°C · ${aqi ? `AQI ${aqi.aqi}` : 'Live'}` : 'Weather & Air',
+      summary: curW
+        ? `Humidity ${curW.relative_humidity_2m}%, wind ${curW.wind_speed_10m} km/h. ${terrain ? `Terrain: ${terrain.kind} (${terrain.centerM}m).` : ''}`
+        : 'Local weather & air quality checked for daily commute.',
+      bullets: [aqi ? `AQI ${aqi.aqi} (${aqi.band})` : null, terrain ? `Elevation ${terrain.centerM}m · ${terrain.reliefM}m swing` : null].filter(Boolean),
+      source: 'Live weather & terrain',
+    });
+
+    if (centres.length) {
+      progress(`Spotted ${centres.length} coaching options around ${cityAscii} — starting deep research across websites, reviews, brochures & fee clues...`);
+    } else {
+      progress(`Running deep web discovery across directories & local tuition listings in ${cityAscii}...`);
+    }
+
+    const queryObjs = [
+      ...intuition.customQueries.map((q) => ({ q: asciiPlace(q), centreName: '' })),
+      { q: `${classExam} ${subjects} coaching classes ${placeAscii}`, centreName: '' },
+      { q: `${classExam} ${subjects} coaching classes ${cityAscii}`, centreName: '' },
+      { q: `best coaching classes near ${placeAscii} ${subjects} fees reviews`, centreName: '' },
+      { q: `best tuition coaching institutes in ${cityAscii} ${subjects} fees`, centreName: '' },
+      { q: `coaching classes ${cityAscii} justdial urbanpro sulekha`, centreName: '' },
+      { q: `${cityAscii} ${classExam} coaching fee structure brochure pdf`, centreName: '' },
+      { q: `${cityAscii} coaching reviews student feedback quora reddit`, centreName: '' },
+      { q: `${cityAscii} weather rain traffic commute`, centreName: '' },
+    ];
+    centres.slice(0, 32).forEach((c) => {
+      const cname = asciiPlace(c.name);
+      queryObjs.push(
+        { q: `"${cname}" ${cityAscii} coaching ${classExam} fees reviews`, centreName: c.name },
+        { q: `"${cname}" ${cityAscii} tuition classes courses`, centreName: c.name },
+      );
+    });
+
+    const seenUrl = [];
+    const pagesRead = [];
+    const candidateUrls = [];
+    const addUrl = (url, title, centreName = '') => {
+      if (!url || seenUrl.includes(url) || BLOCKED_HOST.test(url)) return;
+      if (/\.(docx?|pptx?|xlsx?|zip|mp4|jpg|png|webp)(\?|$)/i.test(url)) return;
+      seenUrl.push(url);
+      candidateUrls.push({ url, title: title || hostOf(url), centreName, done: false });
+    };
+    centres.forEach((c) => {
+      if (c.website && /^https?:\/\//.test(c.website)) addUrl(c.website, c.name + ' (official)', c.name);
+    });
+    earlyPages.forEach((p) => {
+      if (p.url && !seenUrl.includes(p.url) && isRelevantPage(p, cityAscii, classExam, subjects)) {
+        seenUrl.push(p.url);
+        pagesRead.push({
+          url: p.url, host: p.host, title: p.title,
+          text: trunc(p.text, 1200), chars: p.chars,
+          feeMentions: p.feeMentions || [], ratingMentions: p.ratingMentions || [],
+          hasHypeWords: !!p.hasHypeWords, centreName: p.centreName || '',
+        });
+        (p.subLinks || []).forEach((sl) => addUrl(sl.url, sl.title, p.centreName || ''));
       }
+    });
+    stats.sitesRead = pagesRead.length;
+
+    state = {
+      sessionId,
+      coords,
+      cityShort,
+      cityAscii,
+      placeAscii,
+      baseBrief,
+      intuition,
+      curW,
+      climateDays,
+      aqi,
+      terrain,
+      wiki,
+      stations,
+      busCount,
+      centres,
+      queryObjs,
+      queryCursor: 0,
+      candidateUrls,
+      seenUrl,
+      pagesRead,
+      nextReportAt: Math.max(12, pagesRead.length + 12),
+      interimCount: 0,
+      stats,
+    };
+
+    if (phase === 'discover') {
+      emit({ t: 'state', state });
+      return;
+    }
+  } else {
+    state = input?.state;
+    if (!state) {
+      emit({ t: 'error', message: 'Missing research state.' });
+      return;
     }
   }
 
-  // Also link general pages that mention a centre's name directly to that centre!
+  /* ========================================================================
+     PHASE 2: DEEP SWEEP (reads 100-300+ relevant pages, brochures & sublinks)
+     ======================================================================== */
+  if (phase === 'sweep' || phase === 'all') {
+    const cityAscii = state.cityAscii;
+    const placeAscii = state.placeAscii;
+    const addUrl = (url, title, centreName = '') => {
+      if (!url || state.seenUrl.includes(url) || BLOCKED_HOST.test(url)) return;
+      if (/\.(docx?|pptx?|xlsx?|zip|mp4|jpg|png|webp)(\?|$)/i.test(url)) return;
+      state.seenUrl.push(url);
+      state.candidateUrls.push({ url, title: title || hostOf(url), centreName, done: false });
+    };
+
+    const emitInterimReport = async () => {
+      const n = state.pagesRead.length;
+      if (!n || cancelled()) return;
+      const snap = state.pagesRead.slice(-14);
+      const feePages = state.pagesRead.filter((p) => p.feeMentions.length).length;
+      const ratePages = state.pagesRead.filter((p) => p.ratingMentions.length).length;
+      const lines = snap.map((p) => `- ${p.host}: ${trunc(p.title, 70)}${p.feeMentions.length ? ' | fee: ' + p.feeMentions.join(',') : ''}${p.ratingMentions.length ? ' | rating: ' + p.ratingMentions.join(',') : ''}`).join('\n');
+      let summary = `Checked ${n} coaching & review pages so far — ${feePages} show fee clues and ${ratePages} show ratings.`;
+      let thought = `Noticing clearer patterns across ${snap.slice(-2).map((p) => p.host).join(' & ')} around ${cityAscii}...`;
+      try {
+        const res = await aiCall('subagent', [
+          { role: 'system', content: 'You are an intuitive student mentor sharing your live gut thoughts while reading real coaching pages. Return strict JSON only: {"thought":"1 casual first-person sentence of what caught your eye (max 22 words)","summary":"2 short plain-text sentences summarizing real clues from these pages (max 42 words)"}. Use ONLY given titles/notes. Never invent fees or ratings. Never use the word "API" or counters like "X/300".' },
+          { role: 'user', content: `Student: ${classExam}, ${subjects}, near ${placeName}, budget ${fmtINR(budget)}/mo.\nFocus: ${state.intuition.focusNote}\nNewest relevant pages read:\n${lines}` },
+        ], { maxTokens: 160, temperature: 0.35, timeoutMs: 9000 });
+        const parsed = res && res.ok ? parseJsonLoose(res.text) : null;
+        if (parsed?.thought) thought = CLEAN_USER_TEXT(parsed.thought);
+        if (parsed?.summary) summary = trunc(CLEAN_USER_TEXT(parsed.summary), 220);
+      } catch { /* keep fallback */ }
+      progress(thought);
+      state.interimCount = (state.interimCount || 0) + 1;
+      emit({
+        t: 'card', id: 'interim_' + state.interimCount, tag: 'AI GUT NOTE',
+        title: `Patterns across ${n} pages`,
+        summary,
+        bullets: snap.slice(-3).map((p) => `${p.host}: ${trunc(p.title, 48)}`),
+        source: 'Deep reading',
+      });
+    };
+
+    const roundStart = Date.now();
+    const roundDeadline = phase === 'sweep'
+      ? roundStart + (isServerless ? 32000 : 38000)
+      : roundStart + (isServerless ? 12000 : 120000);
+
+    const drainReads = async (maxAttempts) => {
+      let spent = 0;
+      while (spent < maxAttempts && state.pagesRead.length < MAX_READ_TARGET && Date.now() < roundDeadline) {
+        if (cancelled()) return;
+        const batch = state.candidateUrls.filter((c) => !c.done).slice(0, 12);
+        if (!batch.length) break;
+        batch.forEach((c) => { c.done = true; });
+        spent += batch.length;
+        const fetched = await Promise.all(batch.map((c) => readPage(c.url).then((p) => ({ ...p, centreName: c.centreName }))));
+        fetched.forEach((p) => {
+          if (state.pagesRead.length < MAX_READ_TARGET && isRelevantPage(p, cityAscii, classExam, subjects)) {
+            state.pagesRead.push({
+              url: p.url, host: p.host, title: p.title,
+              text: trunc(p.text, 1200), chars: p.chars,
+              feeMentions: p.feeMentions || [], ratingMentions: p.ratingMentions || [],
+              hasHypeWords: !!p.hasHypeWords, centreName: p.centreName || '',
+            });
+            stats.sitesRead = state.pagesRead.length;
+            (p.subLinks || []).forEach((sl) => addUrl(sl.url, sl.title, p.centreName || ''));
+          }
+        });
+        if (state.pagesRead.length >= state.nextReportAt && !cancelled() && Date.now() < roundDeadline - 4000) {
+          await emitInterimReport();
+          state.nextReportAt = state.pagesRead.length + 18;
+        }
+      }
+    };
+
+    const gutLines = [
+      `Sweeping real coaching websites, brochures & local directory reviews in ${cityAscii}...`,
+      `Checking course pages and faculty notes for ${subjects || classExam}...`,
+      `Exploring internal fee & batch schedule sub-pages so nothing gets overlooked...`,
+      `Cross-checking smaller neighbourhood classes alongside major coaching institutes...`,
+      `Reading student forum feedback and review threads for honest ground reality...`,
+    ];
+
+    let sweepBatchIdx = 0;
+    while (state.queryCursor < state.queryObjs.length && state.pagesRead.length < MAX_READ_TARGET && Date.now() < roundDeadline) {
+      if (cancelled()) return;
+      const batchQ = state.queryObjs.slice(state.queryCursor, state.queryCursor + 5);
+      state.queryCursor += batchQ.length;
+      if (sweepBatchIdx % 2 === 0) {
+        progress(gutLines[(Math.floor(state.queryCursor / 5) + sweepBatchIdx) % gutLines.length]);
+      }
+      sweepBatchIdx++;
+      const resultsArr = await Promise.all(batchQ.map((x) => searchWeb(x.q)));
+      stats.sitesSearched += batchQ.length;
+      resultsArr.forEach((list, k) => {
+        list.forEach((r) => addUrl(r.url, r.title, batchQ[k].centreName));
+      });
+      await drainReads(24);
+    }
+
+    // Drain harvested sub-pages & brochures while time remains
+    while (state.pagesRead.length < MAX_READ_TARGET && state.candidateUrls.some((c) => !c.done) && Date.now() < roundDeadline) {
+      if (cancelled()) return;
+      progress(`Reading deeper into coaching sub-pages & brochures (${state.pagesRead.length} checked so far)...`);
+      await drainReads(24);
+    }
+
+    // Secondary discovery from newly read general pages (if time remains in this round)
+    if (pool.length && state.pagesRead.length && !cancelled() && Date.now() < roundDeadline - 6000) {
+      const generalDigest = state.pagesRead
+        .filter((p) => !p.centreName)
+        .slice(-12)
+        .map((p) => `--- ${p.title} (${p.host})\n${trunc(String(p.text || '').replace(/\s+/g, ' '), 1100)}`)
+        .join('\n');
+      if (generalDigest && state.coords) {
+        const extraRes = await aiCall('subagent', [
+          { role: 'system', content: 'Extract any specific coaching/tuition centre names in the provided text that fit the student and city. Return strict JSON only: {"centres":[{"name":"exact name","area":"locality if mentioned"}]}. Max 18. Never invent names.' },
+          { role: 'user', content: `Student: ${classExam}, ${subjects}, near ${placeAscii} (${cityAscii}).\nPages:\n${generalDigest}` },
+        ], { maxTokens: 600, temperature: 0.2, timeoutMs: 8000 }).catch(() => null);
+        const extraParsed = extraRes && extraRes.ok ? parseJsonLoose(extraRes.text) : null;
+        const extraCands = Array.isArray(extraParsed?.centres) ? extraParsed.centres : [];
+        if (extraCands.length) {
+          const extraGeo = await geocodeNamedCentres(extraCands, {
+            cityShort: cityAscii,
+            coords: state.coords,
+            existingNames: state.centres.map((c) => c.name),
+            deadline: Math.min(roundDeadline - 1000, Date.now() + 6000),
+            limit: 6,
+          }).catch(() => []);
+          if (extraGeo.length) {
+            state.centres = mergeCentres([state.centres, extraGeo]);
+            stats.centresFound = state.centres.length;
+            extraGeo.forEach((nc) => {
+              state.queryObjs.push({ q: `"${asciiPlace(nc.name)}" ${cityAscii} coaching fees reviews`, centreName: nc.name });
+            });
+          }
+        }
+      }
+    }
+
+    state.stats = { ...stats };
+    const hasMoreWork = state.pagesRead.length < MAX_READ_TARGET &&
+      (state.queryCursor < state.queryObjs.length || state.candidateUrls.some((c) => !c.done));
+
+    if (phase === 'sweep') {
+      emit({ t: 'state', state, doneSweeping: !hasMoreWork });
+      return;
+    }
+  }
+
+  /* ========================================================================
+     PHASE 3: DEEP CROSS-EXAMINATION & LEADER AI GUT SYNTHESIS
+     ======================================================================== */
+  const { coords, cityShort, cityAscii, baseBrief, intuition, curW, climateDays, aqi, terrain, wiki, stations, busCount } = state;
+  let centres = state.centres || [];
+  const pagesRead = state.pagesRead || [];
+
   pagesRead.forEach((p) => {
     if (p.centreName) return;
     const hay = (p.title + ' ' + p.text).toLowerCase();
@@ -997,17 +1219,15 @@ export async function runDeskResearch(input, emit, opts = {}) {
 
   emit({
     t: 'card', id: 'web_fees', tag: 'PUBLIC PAGES',
-    title: `Read ${stats.sitesRead} Public Pages`,
-    summary: `Checked coaching pages, student reviews & fee mentions across ${cityShort}. Found ${pagesRead.filter((p) => p.feeMentions.length).length} pages mentioning ₹ fees (unconfirmed — verify directly).`,
+    title: `Read ${pagesRead.length} Relevant Pages`,
+    summary: `Deep-read coaching pages, brochures, reviews & fee mentions across ${cityAscii}. Found ${pagesRead.filter((p) => p.feeMentions.length).length} pages mentioning ₹ fees (unconfirmed — verify directly).`,
     bullets: pagesRead.slice(0, 3).map((p) => `${p.host}: ${trunc(p.title, 48)}`),
-    source: `${stats.sitesRead} pages read`,
+    source: `${pagesRead.length} pages read`,
   });
   if (cancelled()) return;
 
-  const userAns1 = '';
-  progress(`Weighing all ${centres.length} discovered centres against your subjects, notes, daily commute & weather...`);
+  progress(`Weighing all ${centres.length} local options against your subjects, notes, daily commute & weather...`);
 
-  /* ===== Compute Travel Modes & Evidence Metrics Across ALL Discovered Centres ===== */
   const subjectWords = [...new Set((classExam + ' ' + subjects + ' ' + notes).toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3))];
   const scoredCentres = centres.map((c) => {
     const related = pagesRead.filter((p) => p.centreName && sameCentreName(p.centreName, c.name));
@@ -1063,12 +1283,11 @@ export async function runDeskResearch(input, emit, opts = {}) {
     source: 'Transparent formula',
   });
 
-  /* ===== AI Gut Ranking Over ALL Top Candidates (AI picks & orders Top 5!) ===== */
   progress(`Trusting the evidence and trusting my gut to narrow down the Top 5 for you...`);
   const webContextPages = pagesRead.filter((p) => !p.centreName && /weather|temperature|rain|monsoon|traffic|road|climate|forecast/i.test(p.title + ' ' + p.url));
   const webContext = webContextPages.slice(0, 4).map((p) => `${p.host}: ${trunc(String(p.text || '').replace(/\s+/g, ' '), 220)}`).join(' | ') || 'none found on read pages';
 
-  const candidatesForAi = scoredCentres.slice(0, 25);
+  const candidatesForAi = scoredCentres.slice(0, 28);
   const digest = [
     baseBrief,
     `AI intuition summary: ${intuition.focusNote}`,
@@ -1087,17 +1306,17 @@ export async function runDeskResearch(input, emit, opts = {}) {
   let keyAngles = [];
   let subagentEvidence = null;
   if (pool.length && candidatesForAi.length) {
-    if (pagesRead.length > 0 && (!isServerless || Date.now() < t0 + 36000)) {
-      progress('Extracting pros, red flags, and real clues from the pages we read...');
-      const evidenceDigest = candidatesForAi.slice(0, 15).map((c, i) => {
-        const rel = pagesRead.filter((p) => p.centreName && sameCentreName(p.centreName, c.name)).slice(0, 2)
+    if (pagesRead.length > 0) {
+      progress('Cross-examining pros, red flags, and real clues across all read pages...');
+      const evidenceDigest = candidatesForAi.slice(0, 18).map((c, i) => {
+        const rel = pagesRead.filter((p) => p.centreName && sameCentreName(p.centreName, c.name)).slice(0, 3)
           .map((p) => `${p.host}: ${trunc(String(p.text || '').replace(/\s+/g, ' '), 300)}`).join(' | ');
         return `${i + 1}. ${c.name} | fees seen: ${c.feeMentions.join(',') || 'none'} | ratings seen: ${c.ratingMentions.join(',') || 'none'} | hype: ${c.hypeFlag} | pages: ${rel || 'none'}`;
       }).join('\n');
       const subRes = await aiCall('subagent', [
         { role: 'system', content: 'You are a research subagent for FeeFit. Extract ONLY evidence actually present in the provided text. Return strict JSON only: {"evidence":[{"name":"exact centre name","pros":["short evidence fact"],"cons":["short evidence fact"]}]}. Never invent fees, ratings or facts.' },
         { role: 'user', content: `${baseBrief}\nExtract pros/cons evidence per centre from these read-page snippets:\n${evidenceDigest}` },
-      ], { maxTokens: 1000, temperature: 0.2, timeoutMs: isServerless ? Math.max(4000, Math.min(8000, t0 + 42000 - Date.now())) : 25000 });
+      ], { maxTokens: 1100, temperature: 0.2, timeoutMs: isServerless ? 14000 : 25000 });
       const subParsed = subRes.ok ? parseJsonLoose(subRes.text) : null;
       if (subParsed && Array.isArray(subParsed.evidence)) subagentEvidence = subParsed.evidence;
     }
@@ -1106,7 +1325,7 @@ export async function runDeskResearch(input, emit, opts = {}) {
     const r = await aiCall('leader', [
       { role: 'system', content: rules + ' Return STRICT JSON only.' },
       { role: 'user', content: `${digest}${subagentEvidence ? `\n\nSubagent evidence notes:\n${JSON.stringify(subagentEvidence).slice(0, 6000)}` : ''}\n\nCRITICAL EXAM CHECK: Only pick institutes that ACTUALLY teach ${classExam} (${subjects}). Reject any centre meant for a completely different exam (e.g., never pick MBA/CAT/CLAT/UPSC/GATE-only institutes for Class 10-12/JEE/NEET). Using your own judgment and gut grounded in the evidence above, CHOOSE and RANK the best 5 centres from the candidate list. Weigh: (1) exact match for ${classExam} (${subjects}) and the student's Anything-else notes, (2) genuine review signals + LOW marketing hype, (3) distance and monthly travel cost vs ${fmtINR(budget)} budget, (4) weather/air/terrain/transit ease. Never mention "API". Return JSON with this exact shape:\n{"gutSummary":"1 short warm mentor sentence explaining your ranking instinct","top5":[{"name":"exact centre name from candidate list","why":"1 crisp sentence why your gut & evidence pick it for this student","how":"1 crisp sentence best road/transit mode given weather & terrain","when":"1 crisp sentence best batch timing given weather/air/notes","where":"1 crisp sentence area/contact check","hype":"low/medium note grounded in data"}],"angles":[{"q":"Why ...","a":"short <=22 words"},{"q":"How ...","a":"..."},{"q":"When ...","a":"..."},{"q":"Where ...","a":"..."}]}` },
-    ], { maxTokens: 1500, temperature: 0.25, timeoutMs: isServerless ? Math.max(5000, Math.min(14000, t0 + 55000 - Date.now())) : 45000 });
+    ], { maxTokens: 1500, temperature: 0.25, timeoutMs: isServerless ? 22000 : 45000 });
     const parsed = r.ok ? parseJsonLoose(r.text) : null;
     if (parsed) {
       if (Array.isArray(parsed.top5)) aiTop5Notes = parsed.top5;
@@ -1115,8 +1334,6 @@ export async function runDeskResearch(input, emit, opts = {}) {
     }
   }
 
-  // Build final Top 5 using the AI's chosen ranking first (matched back to real verified centres),
-  // then backfill from scoredCentres only if fewer than 5 valid candidates were returned.
   const chosenTop5 = [];
   const usedNames = new Set();
   for (const note of aiTop5Notes) {
@@ -1157,17 +1374,17 @@ export async function runDeskResearch(input, emit, opts = {}) {
     t: 'card', id: 'verdict', tag: 'TOP 5 READY',
     title: top5.length ? `#1: ${trunc(top5[0].name, 26)}` : 'Analysis Ready',
     summary: top5.length
-      ? `Picked Top ${top5.length} centres from ${centres.length} local options after checking ${stats.sitesRead} pages, weather, terrain & travel cost. Open View Result!`
+      ? `Picked Top ${top5.length} centres from ${centres.length} local options after reading ${pagesRead.length} relevant pages, weather, terrain & travel cost. Open View Result!`
       : 'Open Result for the full visual breakdown & sources.',
     bullets: top5.slice(0, 3).map((c) => `#${c.rank} ${c.name} · ${fmtKm(c.distanceKm)}`),
     source: 'Ready',
   });
 
-  const elapsedMs = Date.now() - t0;
+  const elapsedMs = Date.now() - baseStartedAt;
   emit({
     t: 'result',
     dossier: {
-      enquiry: { classExam, placeName, placeDetail, budget, subjects, notes, userAns1, placeCoords: coords },
+      enquiry: { classExam, placeName, placeDetail, budget, subjects, notes, userAns1: '', placeCoords: coords },
       climate: curW ? { temp: Math.round(curW.temperature_2m), feels: Math.round(curW.apparent_temperature), humidity: curW.relative_humidity_2m, wind: curW.wind_speed_10m, days: climateDays } : null,
       aqi,
       terrain,

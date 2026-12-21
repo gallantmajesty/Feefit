@@ -116,7 +116,14 @@ async function streamNdjson(req, res, runner, errorEventFn, logLabel) {
 export async function handleApi(req, res, urlPath) {
   // --- API: precise place search (areas, streets, landmarks, pin codes) ---
   if (req.method === 'GET' && urlPath === '/api/geo/search') {
-    const q = String(new URL(req.url, 'http://localhost').searchParams.get('q') || '').trim().slice(0, 120);
+    const rawQ = String(new URL(req.url, 'http://localhost').searchParams.get('q') || '').trim().slice(0, 120);
+    const q = rawQ
+      .replace(/\bchock\b/gi, 'chowk')
+      .replace(/\bchowck\b/gi, 'chowk')
+      .replace(/\bstn\b/gi, 'station')
+      .replace(/\brd\b/gi, 'road')
+      .replace(/\s+/g, ' ')
+      .trim();
     if (q.length < 2) {
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' }).end(JSON.stringify({ results: [] }));
       return true;
@@ -124,9 +131,27 @@ export async function handleApi(req, res, urlPath) {
     const u = 'https://nominatim.openstreetmap.org/search?q=' + encodeURIComponent(q)
       + '&format=jsonv2&addressdetails=1&limit=8&countrycodes=in&accept-language=en';
     const data = await nominatim(u);
-    const results = (Array.isArray(data) ? data : [])
+    let results = (Array.isArray(data) ? data : [])
       .map(geoSearchResult)
       .filter((x) => x.name && Number.isFinite(x.lat) && Number.isFinite(x.lon));
+    if (!results.length) {
+      const words = q.replace(/,/g, ' ').split(/\s+/).filter((w) => w.length >= 3);
+      for (const cand of [...new Set([q, ...words.slice().reverse()])].slice(0, 3)) {
+        try {
+          const r = await fetch('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(cand) + '&count=5&language=en&format=json', { signal: AbortSignal.timeout(5000) });
+          const om = r.ok ? await r.json() : null;
+          const hits = (Array.isArray(om?.results) ? om.results : []).filter((h) => !h.country_code || h.country_code === 'IN');
+          if (hits.length) {
+            results = hits.map((h) => ({
+              name: [h.name, h.admin2, h.admin1].filter(Boolean).join(', '),
+              lat: Number(h.latitude),
+              lon: Number(h.longitude),
+            })).filter((x) => Number.isFinite(x.lat) && Number.isFinite(x.lon));
+            break;
+          }
+        } catch { /* next */ }
+      }
+    }
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify({ results }));
     return true;
@@ -202,7 +227,7 @@ export async function handleApi(req, res, urlPath) {
   if (req.method === 'POST' && urlPath === '/api/desk') {
     let input;
     try {
-      input = await readJsonBody(req, 64 * 1024);
+      input = await readJsonBody(req, 4 * 1024 * 1024);
     } catch {
       res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' }).end(JSON.stringify({ error: 'Invalid JSON body' }));
       return true;

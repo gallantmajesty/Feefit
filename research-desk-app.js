@@ -308,61 +308,116 @@
     }
     resetDesk();
     startClock();
+    var runStartedAt = Date.now();
     setStatus('Reading your brief & sizing up the area...', false);
     ctrl = new AbortController();
-    fetch('/api/desk', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(enq),
-      signal: ctrl.signal,
-    }).then(function (res) {
-      if (!res.ok || !res.body) throw new Error('HTTP ' + res.status);
-      var reader = res.body.getReader();
-      var decoder = new TextDecoder();
-      var buf = '';
-      function handleLine(line) {
-        if (!line.trim()) return;
-        var ev;
-        try { ev = JSON.parse(line); } catch (e) { return; }
-        if (ev.t === 'progress') {
-          setStatus(ev.text, false);
-          setMetrics(ev.stats);
-        } else if (ev.t === 'question') {
-          showMCQ(ev.sessionId, ev.question);
-        } else if (ev.t === 'card') {
-          queue.push(ev);
-          pumpQueue();
-        } else if (ev.t === 'result' && ev.dossier) {
-          lastDossier = ev.dossier;
-          saveJSON(LS_RESULT, ev.dossier);
-          setMetrics(ev.dossier.stats);
-        } else if (ev.t === 'done') {
-          stopClock();
-          streamDone = true;
-          setMetrics(ev.stats);
-          setStatus('Done in ' + fmtClock(ev.elapsedMs || 0) + ' — open Result!', true);
-          maybeShowResultBtn();
-        } else if (ev.t === 'error') {
-          stopClock();
-          setStatus(ev.message || 'Search had an issue.', true);
+    var signal = ctrl.signal;
+
+    function streamPhase(payload) {
+      var phaseState = null;
+      var doneSweeping = false;
+      var sawError = false;
+      return fetch('/api/desk', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: signal,
+      }).then(function (res) {
+        if (!res.ok || !res.body) throw new Error('HTTP ' + res.status);
+        var reader = res.body.getReader();
+        var decoder = new TextDecoder();
+        var buf = '';
+        function handleLine(line) {
+          if (!line.trim()) return;
+          var ev;
+          try { ev = JSON.parse(line); } catch (e) { return; }
+          if (ev.t === 'progress') {
+            setStatus(ev.text, false);
+            setMetrics(ev.stats);
+          } else if (ev.t === 'question') {
+            showMCQ(ev.sessionId, ev.question);
+          } else if (ev.t === 'card') {
+            queue.push(ev);
+            pumpQueue();
+          } else if (ev.t === 'state') {
+            phaseState = ev.state;
+            doneSweeping = !!ev.doneSweeping;
+          } else if (ev.t === 'result' && ev.dossier) {
+            lastDossier = ev.dossier;
+            saveJSON(LS_RESULT, ev.dossier);
+            setMetrics(ev.dossier.stats);
+          } else if (ev.t === 'done') {
+            stopClock();
+            streamDone = true;
+            setMetrics(ev.stats);
+            setStatus('Done in ' + fmtClock(ev.elapsedMs || (Date.now() - runStartedAt)) + ' — open Result!', true);
+            maybeShowResultBtn();
+          } else if (ev.t === 'error') {
+            sawError = true;
+            stopClock();
+            setStatus(ev.message || 'Search had an issue.', true);
+          }
         }
-      }
-      function read() {
-        return reader.read().then(function (chunk) {
-          if (chunk.done) { if (buf.trim()) handleLine(buf); return; }
-          buf += decoder.decode(chunk.value, { stream: true });
-          var lines = buf.split('\n');
-          buf = lines.pop() || '';
-          lines.forEach(handleLine);
-          return read();
-        });
-      }
-      return read();
-    }).catch(function (err) {
-      if (err && err.name === 'AbortError') return;
-      stopClock();
-      setStatus('Live search stopped — click Re-run search.', true);
-    });
+        function read() {
+          return reader.read().then(function (chunk) {
+            if (chunk.done) {
+              if (buf.trim()) handleLine(buf);
+              return { state: phaseState, doneSweeping: doneSweeping, sawError: sawError };
+            }
+            buf += decoder.decode(chunk.value, { stream: true });
+            var lines = buf.split('\n');
+            buf = lines.pop() || '';
+            lines.forEach(handleLine);
+            return read();
+          });
+        }
+        return read();
+      });
+    }
+
+    var currentState = null;
+    streamPhase(Object.assign({}, enq, { phase: 'discover', startedAtMs: runStartedAt }))
+      .then(function (r) {
+        if (!r || r.sawError || !r.state) throw new Error('discover failed');
+        currentState = r.state;
+        var round = 0;
+        function nextSweep() {
+          if (signal.aborted) return Promise.resolve();
+          var elapsed = Date.now() - runStartedAt;
+          var pagesCount = (currentState.pagesRead && currentState.pagesRead.length) || 0;
+          if (round >= 6 || elapsed >= 195000 || pagesCount >= 300) {
+            return Promise.resolve();
+          }
+          round++;
+          return streamPhase(Object.assign({}, enq, {
+            phase: 'sweep',
+            state: currentState,
+            startedAtMs: runStartedAt,
+          })).then(function (sr) {
+            if (sr && sr.state) currentState = sr.state;
+            if (sr && sr.doneSweeping) return Promise.resolve();
+            return nextSweep();
+          }).catch(function (err) {
+            if (err && err.name === 'AbortError') throw err;
+            // Keep gathered pages/centres and continue to synthesis if a sweep round hits a blip
+            return Promise.resolve();
+          });
+        }
+        return nextSweep();
+      })
+      .then(function () {
+        if (signal.aborted || !currentState) return;
+        return streamPhase(Object.assign({}, enq, {
+          phase: 'synthesize',
+          state: currentState,
+          startedAtMs: runStartedAt,
+        }));
+      })
+      .catch(function (err) {
+        if (err && err.name === 'AbortError') return;
+        stopClock();
+        setStatus('Live search stopped — click Re-run search.', true);
+      });
   }
 
   /* ---------- Visual Result Dossier (Charts + Table + ^/v Accordions — NO Essay!) ---------- */
