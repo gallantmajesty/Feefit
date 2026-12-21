@@ -293,7 +293,7 @@
     setMetrics({ sitesRead: 0, centresFound: 0 });
     maybeShowResultBtn();
     var list = $('rd-panel-list');
-    if (list) list.innerHTML = '<p class="rd-panel-empty" id="rd-panel-empty">Live findings stack here as maps, transit, climate &amp; notes complete.</p>';
+    if (list) list.innerHTML = '<p class="rd-panel-empty" id="rd-panel-empty">Live findings stack here as AI checks local centres, routes, weather &amp; reviews.</p>';
     var slot = $('rd-spotlight-slot');
     if (slot) slot.innerHTML = '<p class="rd-idle-hint">Reading your enquiry... He&rsquo;ll toss each finished note up here.</p>';
   }
@@ -308,7 +308,7 @@
     }
     resetDesk();
     startClock();
-    setStatus('Starting analysis...', false);
+    setStatus('Reading your brief & sizing up the area...', false);
     ctrl = new AbortController();
     fetch('/api/desk', {
       method: 'POST',

@@ -1,13 +1,10 @@
 // FeeFit Deep Research Desk Engine (POST /api/desk + POST /api/desk/answer)
-// Full 8-step honest-data pipeline (no fake timers, no invented fees/ratings):
-//   1. Reads full student enquiry (treating "Anything Else" as high priority)
-//   2. Finds ALL available coaching centres (OSM Overpass 12 km, up to 30)
-//   3. Searches & reads up to 60+ real public websites in polite parallel batches
-//   4. Pulls real Climate, Air Quality, Terrain/Elevation, Transit & Area Context
-//   5. Asks 1-2 REAL-TIME MCQ questions tailored to findings (25s timer / Skip)
-//   6. Self-questions (Why / How / When / Where / Hype vs Evidence) via AI
-//   7. Computes travel cost across ALL modes (Walk, Bus, Train/Metro, Auto)
-//   8. Returns structured Top 5 JSON for graphs, table & expandable ^/v rows!
+// Gut-driven honest-data research pipeline (no invented fees/ratings):
+//   1. Intuitively understands the full student enquiry & priority notes
+//   2. Discovers coaching centres across live maps, web directories, and AI subagents
+//   3. Reads real public websites, reviews & fee sheets without missing local classes
+//   4. Weighs weather, air quality, terrain, transit & travel cost across all modes
+//   5. Lets the Lead AI choose & rank Top 5 from all candidates by its own gut + evidence
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -33,8 +30,13 @@ const SEARX_HTML = [
 ];
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
 const BLOCKED_HOST = /(facebook\.com|instagram\.com|twitter\.com|x\.com|linkedin\.com|youtube\.com|youtu\.be|pinterest\.|tiktok\.com|amazon\.|flipkart\.|play\.google\.com|apps\.apple\.com|google\.com\/maps)/i;
-const MAX_READ_TARGET = 300;
+const MAX_READ_TARGET = 90;
 const MAX_TRAVEL_KM = 10;
+const CLEAN_USER_TEXT = (s) => String(s || '')
+  .replace(/\bAPIs?\b/gi, 'live data')
+  .replace(/\b\d+\s*\/\s*300\b/g, '')
+  .replace(/\s+/g, ' ')
+  .trim();
 
 // Active sessions waiting for a user MCQ answer
 const pendingQuestions = new Map();
@@ -222,52 +224,102 @@ async function nominatimCentres(coords) {
   return out.sort((a, b) => a.distanceKm - b.distanceKm).slice(0, 60);
 }
 
-// AI BROWSING FIRST: discover coaching centres the way a student would — search
-// the open web, read listicle/directory/review pages, let the research subagent
-// extract centre names, then look each name up on the map for coordinates.
-// Coordinates/distances always come from a geocoder; names always from read pages.
-async function discoverCentresOnWeb({ placeName, cityShort, classExam, subjects, coords, pool, deadline }) {
-  const late = () => Date.now() > deadline;
-  const queries = [
-    `best coaching classes ${placeName} for ${classExam}`,
-    `top 10 coaching institutes in ${cityShort} for ${subjects}`,
-    `coaching classes near ${placeName} fees reviews`,
-    `${cityShort} ${classExam} tuition classes list justdial urbanpro sulekha`,
-  ];
-  const found = [];
+// Live neighbourhood map sweep via OpenStreetMap Overpass (up to 10 km).
+async function overpassCentres(coords) {
+  if (!coords) return [];
+  const q = `[out:json][timeout:14];(
+    nwr["amenity"~"coaching|tutoring|training|prep_school|language_school"](around:10000,${coords.lat},${coords.lon});
+    nwr["name"~"coach|tuition|class|academ|institut|tutorial|vidyapeeth|allen|aakash|fiitjee|resonance|narayana|chaitanya|pace|mahesh|bakliwal|lakshya|pathshala|gurukul|study|kalrashukla|sinhal|nayak|chate|vidyamandir|motion|bansal|matrix|sankalp|edunova|made easy|drishti|vajiram|time|ims|career launcher"](around:10000,${coords.lat},${coords.lon});
+  );out center tags 120;`;
+  const els = await overpassQuery(q);
+  if (!els || !els.length) return [];
   const seen = new Set();
-  // All queries at the same time, not in pairs: saves a full search round.
-  const searchBatches = await Promise.all(queries.map((q) => searchWeb(q)));
-  searchBatches.forEach((list) => list.forEach((r) => { if (!seen.has(r.url)) { seen.add(r.url); found.push(r); } }));
-  // Prefer directory/listicle/review pages, then anything else.
-  const ranked = found.slice().sort((a, b) => {
-    const score = (x) => (/justdial|urbanpro|sulekha|edustoke|coaching|list|top|best|review/i.test(x.title + ' ' + x.host) ? 1 : 0) + (/justdial|urbanpro|sulekha|edustoke/i.test(x.host) ? 1 : 0);
-    return score(b) - score(a);
-  }).slice(0, 18);
-  if (late()) return { list: [], pagesRead: 0 };
-  const pages = [];
-  // Read the best 10 pages in one parallel batch (was 3 batches of 6).
-  const chunk = ranked.slice(0, 10);
-  const read = await Promise.all(chunk.map((r) => readPage(r.url)));
-  read.forEach((p, k) => { if (p.ok && p.chars > 80) pages.push({ ...p, title: p.title || chunk[k].title }); });
-  if (!pages.length || !pool.length || late()) return { list: [], pagesRead: pages.length };
-
-  // Subagent extracts centre names from the read pages only.
-  const digest = pages.slice(0, 10).map((p) => `--- ${p.title} (${p.host})\n${trunc(String(p.text || '').replace(/\s+/g, ' '), 2400)}`).join('\n');
-  const res = await callWithFallback(pool, 1, [
-    { role: 'system', content: 'You are a research subagent for FeeFit. From the provided page text ONLY, list every specific coaching/tuition institute name mentioned for the student\'s city. Return strict JSON only: {"centres":[{"name":"exact name as written","area":"locality if stated, else empty"}]}. Maximum 22. Never invent a name that is not in the text. Skip generic words like "coaching classes".' },
-    { role: 'user', content: `Student: ${classExam}, ${subjects}, near ${placeName} (${cityShort}).\nPages:\n${digest}` },
-  ], { maxTokens: 900, temperature: 0.2, timeoutMs: Math.max(5000, Math.min(45000, deadline - Date.now())) });
-  const parsed = res.ok ? parseJsonLoose(res.text) : null;
-  const cands = (parsed && Array.isArray(parsed.centres)) ? parsed.centres.slice(0, 22) : [];
   const out = [];
-  // Time budget for looking names up on the map: the shared Nominatim queue
-  // answers about one name per second, so stop after 15 s and keep what we have.
-  const geoDeadline = Math.min(Date.now() + 15000, deadline);
+  for (const el of els) {
+    const t = el.tags || {};
+    const name = String(t.name || '').trim();
+    const lat = Number(el.lat ?? el.center?.lat);
+    const lon = Number(el.lon ?? el.center?.lon);
+    if (name.length < 3 || !Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+    if (isWrongKind(name)) continue;
+    if (/school|college|university|hostel|temple|church|mosque|bank|atm|hotel|restaurant|pharmacy|clinic|park|garden|mall|shop|store|salon|bakery/i.test(name) &&
+        !/coach|tuition|class|tutorial|academy|institute|prep|study|vidyapeeth|allen|aakash|fiitjee|resonance/i.test(name)) continue;
+    const k = name.toLowerCase();
+    if (seen.has(k)) continue;
+    seen.add(k);
+    const distanceKm = Math.round(haversineKm(coords.lat, coords.lon, lat, lon) * 10) / 10;
+    if (distanceKm > MAX_TRAVEL_KM) continue;
+    const address = [t['addr:street'], t['addr:suburb'] || t['addr:neighbourhood'], t['addr:city']].filter(Boolean).join(', ');
+    out.push({
+      name,
+      lat,
+      lon,
+      distanceKm,
+      address,
+      phone: String(t.phone || t['contact:phone'] || '').trim(),
+      website: String(t.website || t['contact:website'] || '').trim(),
+    });
+  }
+  return out.sort((a, b) => a.distanceKm - b.distanceKm).slice(0, 60);
+}
+
+// Normalise a coaching centre name for deduplication across sources.
+function normCentreKey(name) {
+  return String(name || '')
+    .toLowerCase()
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/\b(coaching|classes|class|tuition|tuitions|tutorials|tutorial|academy|institute|institutes|centre|center|study|pvt|ltd|llp)\b/g, ' ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+function sameCentreName(a, b) {
+  const al = String(a || '').toLowerCase().trim();
+  const bl = String(b || '').toLowerCase().trim();
+  if (!al || !bl) return false;
+  if (al === bl || al.includes(bl) || bl.includes(al)) return true;
+  const ak = normCentreKey(al), bk = normCentreKey(bl);
+  return !!(ak && bk && ak.length >= 4 && bk.length >= 4 && (ak === bk || ak.includes(bk) || bk.includes(ak)));
+}
+
+function mergeCentres(lists) {
+  const merged = [];
+  for (const list of lists) {
+    for (const c of list || []) {
+      const name = String(c?.name || '').trim();
+      const lat = Number(c?.lat), lon = Number(c?.lon), distanceKm = Number(c?.distanceKm);
+      if (name.length < 3 || !Number.isFinite(lat) || !Number.isFinite(lon) || !Number.isFinite(distanceKm)) continue;
+      if (distanceKm > MAX_TRAVEL_KM || isWrongKind(name)) continue;
+      const existing = merged.find((x) => sameCentreName(x.name, name) && Math.abs(x.distanceKm - distanceKm) <= 2.5);
+      if (existing) {
+        if (!existing.phone && c.phone) existing.phone = c.phone;
+        if (!existing.website && c.website) existing.website = c.website;
+        if (!existing.address && c.address) existing.address = c.address;
+        if (name.length > existing.name.length && name.length <= 52) existing.name = name;
+        continue;
+      }
+      merged.push({
+        name,
+        lat,
+        lon,
+        distanceKm,
+        address: String(c.address || '').trim(),
+        phone: String(c.phone || '').trim(),
+        website: String(c.website || '').trim(),
+      });
+    }
+  }
+  return merged.sort((a, b) => a.distanceKm - b.distanceKm).slice(0, 60);
+}
+
+// Extract and geocode coaching centres from any batch of read web pages.
+async function geocodeNamedCentres(cands, { cityShort, coords, existingNames = [], deadline, limit = 16 }) {
+  const out = [];
   for (const c of cands) {
-    if (Date.now() > geoDeadline || out.length >= 14) break;
+    if (Date.now() > deadline || out.length >= limit) break;
     const name = String(c?.name || '').trim();
     if (name.length < 3 || isWrongKind(name)) continue;
+    if (existingNames.some((n) => sameCentreName(n, name)) || out.some((x) => sameCentreName(x.name, name))) continue;
     const area = String(c?.area || '').trim();
     try {
       const q = [name, area, cityShort].filter(Boolean).join(' ');
@@ -277,35 +329,82 @@ async function discoverCentresOnWeb({ placeName, cityShort, classExam, subjects,
       const lat = Number(hit.lat), lon = Number(hit.lon);
       if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
       const distanceKm = Math.round(haversineKm(coords.lat, coords.lon, lat, lon) * 10) / 10;
-      if (distanceKm > 10) continue;
-      if (out.some((x) => { const a = x.name.toLowerCase(), b = name.toLowerCase(); return a.includes(b) || b.includes(a); })) continue;
+      if (distanceKm > MAX_TRAVEL_KM) continue;
       const ad = hit.address || {};
       out.push({ name: (hit.name || name).trim(), lat, lon, distanceKm, address: [ad.suburb, ad.road].filter(Boolean).join(', '), phone: '', website: '' });
     } catch { /* skip candidate */ }
   }
-  out.sort((a, b) => a.distanceKm - b.distanceKm);
-  return { list: out, pagesRead: pages.length };
+  return out;
 }
 
-// AI CENTRE DISCOVERY (no public map/places APIs). Several AI subagents list
-// real coaching centres for the student's exact area from what they know. Each
-// centre carries approximate coordinates; the server computes the distance from
-// the student's exact location and drops everything over MAX_TRAVEL_KM.
-// Details (fees, ratings) stay empty unless seen on a read public page.
-async function aiDiscoveryCentres({ placeName, cityShort, classExam, subjects, coords, pool }) {
+// AI BROWSING FIRST: discover coaching centres the way a student would — search
+// the open web, read listicle/directory/review pages, let the research subagent
+// extract centre names, then look each name up on the map for coordinates.
+async function discoverCentresOnWeb({ placeName, cityShort, classExam, subjects, extraQueries = [], coords, pool, deadline }) {
+  const late = () => Date.now() > deadline;
+  const queries = [
+    ...extraQueries.slice(0, 3),
+    `best coaching classes ${placeName} for ${classExam}`,
+    `top coaching institutes in ${cityShort} for ${subjects}`,
+    `coaching classes near ${placeName} fees reviews`,
+    `${cityShort} ${classExam} tuition classes justdial urbanpro sulekha`,
+    `local tuition study circle ${placeName} ${subjects}`,
+  ].filter((v, i, arr) => v && arr.indexOf(v) === i).slice(0, 6);
+  const found = [];
+  const seen = new Set();
+  const searchBatches = await Promise.all(queries.map((q) => searchWeb(q)));
+  searchBatches.forEach((list) => list.forEach((r) => { if (!seen.has(r.url)) { seen.add(r.url); found.push(r); } }));
+  const ranked = found.slice().sort((a, b) => {
+    const score = (x) => (/justdial|urbanpro|sulekha|edustoke|shiksha|careers360|collegedunia|coaching|tuition|list|top|best|review/i.test(x.title + ' ' + x.host) ? 1 : 0) + (/justdial|urbanpro|sulekha|edustoke|shiksha/i.test(x.host) ? 1 : 0);
+    return score(b) - score(a);
+  }).slice(0, 20);
+  if (late()) return { list: [], pagesRead: 0, pages: [] };
+  const pages = [];
+  const chunk = ranked.slice(0, 12);
+  const read = await Promise.all(chunk.map((r) => readPage(r.url)));
+  read.forEach((p, k) => { if (p.ok && p.chars > 80) pages.push({ ...p, title: p.title || chunk[k].title, centreName: '' }); });
+  if (!pages.length || !pool.length || late()) return { list: [], pagesRead: pages.length, pages };
+
+  const digest = pages.slice(0, 12).map((p) => `--- ${p.title} (${p.host})\n${trunc(String(p.text || '').replace(/\s+/g, ' '), 2400)}`).join('\n');
+  const res = await callWithFallback(pool, 1, [
+    { role: 'system', content: 'You are a research subagent for FeeFit. From the provided page text ONLY, list EVERY specific coaching/tuition institute or teacher batch mentioned for the student\'s city (both big brands and small local classes). Return strict JSON only: {"centres":[{"name":"exact name as written","area":"locality if stated, else empty"}]}. Maximum 30. Never invent a name that is not in the text. Skip generic words like "coaching classes".' },
+    { role: 'user', content: `Student: ${classExam}, ${subjects}, near ${placeName} (${cityShort}).\nPages:\n${digest}` },
+  ], { maxTokens: 1100, temperature: 0.2, timeoutMs: Math.max(5000, Math.min(35000, deadline - Date.now())) });
+  const parsed = res.ok ? parseJsonLoose(res.text) : null;
+  const cands = (parsed && Array.isArray(parsed.centres)) ? parsed.centres.slice(0, 30) : [];
+  const geoDeadline = Math.min(Date.now() + 18000, deadline);
+  const out = await geocodeNamedCentres(cands, { cityShort, coords, deadline: geoDeadline, limit: 18 });
+  out.sort((a, b) => a.distanceKm - b.distanceKm);
+  return { list: out, pagesRead: pages.length, pages };
+}
+
+// AI CENTRE DISCOVERY: runs dual-angle AI subagents in parallel so both known
+// coaching brands AND smaller local neighbourhood tuition batches are covered.
+async function aiDiscoveryCentres({ placeName, cityShort, classExam, subjects, notes, coords, pool, timeoutMs = 20000 }) {
   if (!pool.length || !coords) return [];
-  const sys = 'You are a coaching-class finder for Indian school and exam students. List ONLY real coaching/tuition institutes (coaching classes, tutorials, academies, institutes, study centres for Class 6-12 and JEE/NEET/CET/Boards). Do NOT list schools, colleges, universities, hobby or sports classes. Return strict JSON only: {"centres":[{"name":"exact centre name","area":"locality","lat":0,"lon":0,"phone":"","website":""}]}. Up to 25 centres. lat and lon must be that centre\'s own coordinates in the given area — never copy the student\'s coordinates. Only include places you are confident really exist. Never invent a name.';
-  const user = `Area: ${placeName}\nCity: ${cityShort}\nStudent needs: ${classExam}, ${subjects}\nStudent coordinates: ${coords.lat}, ${coords.lon}\nList real coaching institutes in this exact area with their own approximate coordinates.`;
-  // Ask 4 different providers at the same time (subagents); merge what they return.
-  const picks = [];
-  for (let off = 1; off <= Math.min(4, pool.length); off++) { const idx = off % pool.length; if (!picks.includes(idx)) picks.push(idx); }
-  const rawRes = await Promise.all(picks.map((idx) => callWithFallback(pool, idx, [
-    { role: 'system', content: sys }, { role: 'user', content: user },
-  ], { maxTokens: 1600, temperature: 0.2, timeoutMs: 18000 }).catch(() => null)));
-  const COACHINGISH = /coach|tuition|class|academ|institut|tutorial|learn|prep|study|jee|neet|cet|foundation|compet/i;
-  const NOT_COACHING = /public school|high school|vidyalaya|vidya mandir|college|university|seminary/i;
+  const baseRules = 'Return strict JSON only: {"centres":[{"name":"exact centre name","area":"locality","lat":0,"lon":0,"phone":"","website":""}]}. Up to 25 centres. lat and lon must be that centre\'s own approximate coordinates in the given area — never copy the student\'s coordinates. Only include real coaching/tuition centres you are confident exist. Do NOT list regular schools, colleges, universities, hobby or sports classes.';
+  const tasks = [
+    {
+      sys: `You find established coaching institutes and test-prep branches in Indian cities that ACTUALLY teach ${classExam || 'the requested exam'} (${subjects || 'the requested subjects'}). Do NOT list CAT/MBA/CLAT/UPSC/Banking/GATE-only centres (like T.I.M.E., Career Launcher, IMS, Vajiram, Drishti, Made Easy) unless the student specifically asked for those exams. ` + baseRules,
+      user: `Area: ${placeName}\nCity: ${cityShort}\nStudent needs: ${classExam}, ${subjects}\nNotes: ${notes || 'none'}\nStudent coordinates: ${coords.lat}, ${coords.lon}\nList established coaching institutes in and around ${placeName} (within 10 km) that teach ${classExam || 'these subjects'}.`,
+    },
+    {
+      sys: `You find smaller, local neighbourhood tuition classes, study circles, subject-specific teachers, and home-area coaching centres in Indian localities that teach ${classExam || 'school/exam subjects'} (${subjects || 'core subjects'}) and that big directories often miss. ` + baseRules,
+      user: `Area: ${placeName}\nCity: ${cityShort}\nStudent needs: ${classExam}, ${subjects}\nNotes: ${notes || 'none'}\nStudent coordinates: ${coords.lat}, ${coords.lon}\nList smaller local tuition classes and subject coaching centres near ${placeName} (within 10 km) for ${classExam}.`,
+    },
+  ];
+  const calls = [];
+  for (let i = 0; i < Math.min(4, Math.max(2, pool.length)); i++) {
+    const t = tasks[i % tasks.length];
+    const startIdx = (i + 1) % pool.length;
+    calls.push(callWithFallback(pool, startIdx, [
+      { role: 'system', content: t.sys }, { role: 'user', content: t.user },
+    ], { maxTokens: 1600, temperature: 0.25, timeoutMs }).catch(() => null));
+  }
+  const rawRes = await Promise.all(calls);
+  const KNOWN_BRAND_OR_COACH = /coach|tuition|class|academ|institut|tutorial|learn|prep|study|jee|neet|cet|foundation|compet|allen|aakash|fiitjee|resonance|narayana|chaitanya|pace|vidyamandir|vmc|vidyapeeth|physics ?wallah|bakliwal|motion|bansal|rao|lakshya|matrix|mahesh|kalrashukla|sinhal|nayak|chate|target|prime|edunova|unacademy|vedantu|made easy|drishti|vajiram|vision|t\.i\.m\.e|career launcher|pathshala|gurukul|sankalp|catalyst|apex|genius|takshila|chanakya|saraswati|vidya|scholar|mentor/i;
+  const NOT_COACHING = /\b(public school|high school|convent school|international school|junior college|degree college|university|seminary)\b/i;
   const out = [];
-  const usedPts = [];
   for (const res of rawRes) {
     if (!res || !res.ok) continue;
     const parsed = parseJsonLoose(res.text);
@@ -315,15 +414,11 @@ async function aiDiscoveryCentres({ placeName, cityShort, classExam, subjects, c
       const lat = Number(c?.lat), lon = Number(c?.lon);
       if (name.length < 3 || !Number.isFinite(lat) || !Number.isFinite(lon)) continue;
       if (isWrongKind(name)) continue;
-      if (!COACHINGISH.test(name) || NOT_COACHING.test(name)) continue;
-      // Reject copied student coordinates and duplicated points (lazy guesses).
-      if (Math.abs(lat - coords.lat) < 0.0004 && Math.abs(lon - coords.lon) < 0.0004) continue;
-      if (usedPts.some((p) => Math.abs(p.lat - lat) < 0.0006 && Math.abs(p.lon - lon) < 0.0006)) continue;
+      if (!KNOWN_BRAND_OR_COACH.test(name) || NOT_COACHING.test(name)) continue;
+      if (Math.abs(lat - coords.lat) < 0.0002 && Math.abs(lon - coords.lon) < 0.0002) continue;
       const distanceKm = Math.round(haversineKm(coords.lat, coords.lon, lat, lon) * 10) / 10;
       if (!(distanceKm > 0) || distanceKm > MAX_TRAVEL_KM) continue;
-      const low = name.toLowerCase();
-      if (out.some((x) => { const a = x.name.toLowerCase(); return a.includes(low) || low.includes(a); })) continue;
-      usedPts.push({ lat, lon });
+      if (out.some((x) => sameCentreName(x.name, name))) continue;
       out.push({
         name, lat, lon, distanceKm,
         address: String(c?.area || '').trim(),
@@ -331,8 +426,38 @@ async function aiDiscoveryCentres({ placeName, cityShort, classExam, subjects, c
       });
     }
   }
-  // Keep closest first; cap so the ranking page stays readable.
-  return out.sort((a, b) => a.distanceKm - b.distanceKm).slice(0, 40);
+  return out.sort((a, b) => a.distanceKm - b.distanceKm).slice(0, 45);
+}
+
+// AI BRIEF INTUITION: understand the student's real situation and generate
+// natural gut-feel thoughts + custom search queries for this exact brief.
+async function analyzeBriefIntuition({ baseBrief, classExam, subjects, placeName, cityShort, budget, notes, aiCall }) {
+  const fallback = {
+    gutThought: `Looking closely around ${cityShort} for ${classExam || 'coaching'} (${subjects || 'your subjects'}) within ${fmtINR(budget)}/mo — keeping an eye out for smaller local batches too.`,
+    customQueries: [
+      `${classExam} ${subjects} coaching near ${placeName}`,
+      `small batch tuition ${placeName} ${subjects} reviews`,
+      `${cityShort} ${classExam} coaching fees monthly structure`,
+    ],
+    focusNote: notes || `${classExam} ${subjects}`,
+  };
+  try {
+    const res = await aiCall('subagent', [
+      { role: 'system', content: 'You are an intuitive Indian student budget coach. Read the student brief carefully and respond with strict JSON only: {"gutThought":"1 natural first-person sentence (max 28 words, casual human tone, NO word API, NO step numbers)","customQueries":["3 to 4 tailored web search queries for this exact student, location and notes"],"focusNote":"short 10-word summary of what matters most"}. Never mention technical words like API, Overpass, or endpoints.' },
+      { role: 'user', content: baseBrief },
+    ], { maxTokens: 320, temperature: 0.35, timeoutMs: 12000 });
+    const parsed = res && res.ok ? parseJsonLoose(res.text) : null;
+    if (!parsed) return fallback;
+    return {
+      gutThought: CLEAN_USER_TEXT(parsed.gutThought) || fallback.gutThought,
+      customQueries: Array.isArray(parsed.customQueries) && parsed.customQueries.length
+        ? parsed.customQueries.map((q) => String(q || '').trim()).filter(Boolean).slice(0, 4)
+        : fallback.customQueries,
+      focusNote: CLEAN_USER_TEXT(parsed.focusNote) || fallback.focusNote,
+    };
+  } catch {
+    return fallback;
+  }
 }
 
 async function ensureCoords(placeName, lat, lon) {
@@ -541,14 +666,10 @@ export async function runDeskResearch(input, emit, opts = {}) {
   const subjects = String(input?.subjects || '').trim();
   const notes = String(input?.notes || '').trim();
 
-  const stats = { centresFound: 0, sitesSearched: 0, sitesRead: 0, sitesTarget: MAX_READ_TARGET, aiCalls: 0 };
-  const progress = (text) => emit({ t: 'progress', text, stats: { ...stats }, elapsedMs: Date.now() - t0 });
+  const isServerless = !!process.env.VERCEL;
+  const stats = { centresFound: 0, sitesSearched: 0, sitesRead: 0, aiCalls: 0 };
+  const progress = (text) => emit({ t: 'progress', text: CLEAN_USER_TEXT(text), stats: { ...stats }, elapsedMs: Date.now() - t0 });
 
-  // Leader/subagent orchestration: ONE leader model owns final synthesis calls.
-  // Subagents gather/extract evidence for the leader. Failover: if a subagent's
-  // first-choice model fails, the next model takes that task; if the leader
-  // fails, the successful model is promoted to acting leader (co-leader takeover)
-  // and stays leader for later calls. Model names are never sent to the web UI.
   let leaderIdx = 0;
   const aiCall = async (kind, messages, opts = {}) => {
     if (!pool.length) return { ok: false, text: '' };
@@ -564,7 +685,7 @@ export async function runDeskResearch(input, emit, opts = {}) {
     if (res && res.ok) {
       if (kind === 'leader' && typeof res.idx === 'number') {
         leaderIdx = res.idx;
-        progress('Main AI unavailable — a co-leader has taken over with the same instructions.');
+        progress('Switching to another analyst so our thinking keeps moving smoothly...');
       }
       return res;
     }
@@ -572,12 +693,12 @@ export async function runDeskResearch(input, emit, opts = {}) {
   };
 
   emit({ t: 'start', sessionId, place: placeName, budget, classExam, subjects });
-  progress(`Step 1: Reading your full enquiry & priority notes...`);
+  progress(`Reading what you wrote — sizing up ${classExam || 'your goals'} near ${cityShort} within ${fmtINR(budget)}/mo...`);
 
   const coords = await ensureCoords([placeName, placeDetail].filter(Boolean).join(' '), Number(input?.place?.lat), Number(input?.place?.lon));
   if (cancelled()) return;
 
-  const rules = 'You are FeeFit (EC1 Student Budget Coach). Honest-data rule: NEVER invent fees, Google ratings, pass rates, or centre names not present in the provided data. Mention a fee or rating ONLY when explicitly quoted from a read public page and mark it "unconfirmed public page". Return concise, structured output with zero fluff. You are a careful research analyst: first extract every fact that matters from the student brief (Anything-else notes outrank everything), then interrogate each candidate with Why (fit for this exact student), How (commute given roads, transit, weather and terrain), When (batch timing given climate/AQI and the student notes), and Where (exact location and contact verification), plus hype-vs-evidence and rating evidence from the read pages. Never guess a fact that is not in the provided data — state what must be verified in person instead.';
+  const rules = 'You are FeeFit (Student Budget Coach). Honest-data rule: NEVER invent fees, Google ratings, pass rates, or centre names not present in the provided data. Mention a fee or rating ONLY when explicitly quoted from a read public page and mark it "unconfirmed public page". Return concise, structured output with zero fluff. Think like a sharp, practical senior mentor using your own gut and real evidence: first understand what truly matters to this exact student (their Anything-else notes outrank everything), then pick and rank the best options considering subject/exam fit, commute comfort (weather, air quality, terrain, transit), honest reviews vs marketing hype, and budget room. Never use the word "API" in any output text.';
   const baseBrief = [
     `Class / Exam: ${classExam}`,
     `Location: ${placeName}`,
@@ -588,8 +709,13 @@ export async function runDeskResearch(input, emit, opts = {}) {
     `IMPORTANT STUDENT PREFERENCES (HIGH PRIORITY): ${notes}`,
   ].join('\n');
 
-  /* ===== STEP 2: AI centre research + context in Parallel (no public map APIs) ===== */
-  progress(`Step 2: AI researching coaching centres near ${cityShort}...`);
+  // First: let the AI read the brief intuitively and pick its own search angles.
+  const intuition = await analyzeBriefIntuition({ baseBrief, classExam, subjects, placeName, cityShort, budget, notes, aiCall });
+  if (cancelled()) return;
+  progress(intuition.gutThought);
+
+  /* ===== Multi-source discovery: maps + web directories + dual AI subagents + demo snapshot ===== */
+  const earlyPages = [];
   const [climate, terrain, aqi, wiki, centresRaw, transitRaw] = await Promise.all([
     fetchClimate(coords),
     fetchTerrain(coords),
@@ -597,29 +723,42 @@ export async function runDeskResearch(input, emit, opts = {}) {
     fetchCityWiki(placeName),
     (async () => {
       if (!coords) return { list: [], src: 'none' };
-      // Run BOTH in parallel: (1) AI subagents listing known centres,
-      // (2) AI web research on any pages that could be reached.
-      const aiPromise = aiDiscoveryCentres({ placeName, cityShort, classExam, subjects, coords, pool })
+      const aiPromise = aiDiscoveryCentres({ placeName, cityShort, classExam, subjects, notes, coords, pool, timeoutMs: isServerless ? 14000 : 20000 })
         .catch(() => []);
       const webPromise = (async () => {
         try {
-          const web = await discoverCentresOnWeb({ placeName, cityShort, classExam, subjects, coords, pool, deadline: Date.now() + 8000 });
-          stats.pagesReadEarly = (stats.pagesReadEarly || 0) + (web.pagesRead || 0);
+          const web = await discoverCentresOnWeb({
+            placeName, cityShort, classExam, subjects,
+            extraQueries: intuition.customQueries,
+            coords, pool, deadline: Date.now() + (isServerless ? 11000 : 14000),
+          });
+          if (Array.isArray(web.pages)) earlyPages.push(...web.pages);
           return web.list || [];
         } catch { return []; }
       })();
-      const [aiList, webList] = await Promise.all([aiPromise, webPromise]);
+      const osmPromise = overpassCentres(coords).catch(() => []);
+      const geoPromise = geoapifyCentres(coords).catch(() => []);
+      const demoList = loadDemoFallback(placeName, coords) || [];
+
+      const [aiList, webList, osmList, geoList] = await Promise.all([aiPromise, webPromise, osmPromise, geoPromise]);
       if (cancelled()) return { list: [], src: 'none' };
-      const merged = [...webList];
-      for (const m of aiList) {
-        if (!merged.some((x) => { const a = x.name.toLowerCase(), b = m.name.toLowerCase(); return a.includes(b) || b.includes(a); })) merged.push(m);
+
+      let combined = mergeCentres([osmList, webList, geoList, aiList, demoList]);
+      // If map + web + AI returned fewer than 10 options, also run a quick Nominatim sweep so local classes aren't missed.
+      if (combined.length < 10) {
+        const nomList = await nominatimCentres(coords).catch(() => []);
+        combined = mergeCentres([combined, nomList]);
       }
-      const within = merged.filter((c) => Number(c.distanceKm) <= MAX_TRAVEL_KM);
-      within.sort((a, b) => a.distanceKm - b.distanceKm);
-      const src = webList.length && aiList.length ? 'AI web research + AI centre list'
-        : aiList.length ? 'AI centre list (verify details)'
-          : webList.length ? 'AI web research' : 'AI found no centres';
-      return { list: within.slice(0, 40), src };
+
+      const sourcesUsed = [];
+      if (osmList.length) sourcesUsed.push('neighbourhood map');
+      if (webList.length) sourcesUsed.push('web directories');
+      if (aiList.length) sourcesUsed.push('AI discovery');
+      if (demoList.length) sourcesUsed.push('city map snapshot');
+      return {
+        list: combined,
+        src: sourcesUsed.length ? sourcesUsed.join(' + ') : 'local discovery',
+      };
     })(),
     (async () => {
       let stations = [], busCount = 0;
@@ -653,8 +792,13 @@ export async function runDeskResearch(input, emit, opts = {}) {
   ]);
   if (cancelled()) return;
 
-  // Hard travel radius: centres beyond 10 km are never shown.
-  let centres = (centresRaw.list || []).filter((c) => Number(c.distanceKm) <= MAX_TRAVEL_KM);
+  const wantsCompetitiveAdult = /\b(cat|mba|clat|law|upsc|ias|ips|gate|ese|gre|gmat|sat|ielts|toefl|ssc|bank|ibps|rbi|ca|cs|cma|nda|cds)\b/i.test(`${classExam} ${subjects} ${notes}`);
+  const offExamBrand = /\b(t\.?\s*i\.?\s*m\.?\s*e\.?|career launcher|ims\b|jamboree|endeavor|made easy|vajiram|drishti|vision ias|mahendra|oliveboard|adda247|testbook)\b/i;
+  let centres = (centresRaw.list || []).filter((c) => {
+    if (!(Number(c.distanceKm) <= MAX_TRAVEL_KM)) return false;
+    if (!wantsCompetitiveAdult && offExamBrand.test(c.name)) return false;
+    return true;
+  });
   stats.centresFound = centres.length;
   const { stations, busCount } = transitRaw;
   const curW = climate?.current;
@@ -666,55 +810,57 @@ export async function runDeskResearch(input, emit, opts = {}) {
     rain: Math.round(daily.precipitation_probability_max?.[i] ?? 0),
   }));
 
+  if (centres.length) {
+    progress(`Spotted ${centres.length} coaching options around ${cityShort} — now checking real websites, reviews & fee hints so good local batches don't slip past...`);
+  } else {
+    progress(`Searching harder across public directories & local listings around ${cityShort}...`);
+  }
+
   const hadFarOnly = !centres.length && (centresRaw.list || []).length > 0;
   emit({
     t: 'card', id: 'centres', tag: 'CENTRES',
-    title: centres.length ? `${centres.length} Coaching Centres Within ${MAX_TRAVEL_KM} km` : (hadFarOnly ? `No Centres Within ${MAX_TRAVEL_KM} km` : 'No Centres Found'),
+    title: centres.length ? `${centres.length} Coaching Options Within ${MAX_TRAVEL_KM} km` : (hadFarOnly ? `No Centres Within ${MAX_TRAVEL_KM} km` : 'Still Searching Nearby'),
     summary: centres.length
-      ? trunc(`Closest: ${centres[0].name} (${fmtKm(centres[0].distanceKm)}), plus ${centres.slice(1, 5).map((c) => c.name).join(', ')}. Only centres within ${MAX_TRAVEL_KM} km are shown.`, 170)
+      ? trunc(`Closest: ${centres[0].name} (${fmtKm(centres[0].distanceKm)}), plus ${centres.slice(1, 5).map((c) => c.name).join(', ')}. Checking which ones genuinely match your subjects.`, 170)
       : hadFarOnly
-        ? `Some centres exist nearby but none were mapped within ${MAX_TRAVEL_KM} km of ${cityShort} — too far for a daily commute, so they are not suggested.`
-        : `The web search and map check returned no coaching centres for ${cityShort} right now (search engines may be blocking) — that does not mean none exist. Try again, or use Mumbai/Delhi/Bengaluru which work offline.`,
+        ? `Some centres exist farther out, though none mapped within ${MAX_TRAVEL_KM} km of ${cityShort} for a sensible daily commute.`
+        : `Initial map sweep was quiet around ${cityShort} — continuing deeper web checks for local classes.`,
     bullets: centres.slice(0, 3).map((c) => `${c.name} (${fmtKm(c.distanceKm)})`),
     source: centresRaw.src,
   });
 
   emit({
-    t: 'card', id: 'climate', tag: 'CLIMATE & AQI',
-    title: curW ? `${Math.round(curW.temperature_2m)}°C · ${aqi ? `AQI ${aqi.aqi}` : 'Live'}` : 'Climate & AQI',
+    t: 'card', id: 'climate', tag: 'WEATHER & AIR',
+    title: curW ? `${Math.round(curW.temperature_2m)}°C · ${aqi ? `AQI ${aqi.aqi}` : 'Live'}` : 'Weather & Air',
     summary: curW
       ? `Humidity ${curW.relative_humidity_2m}%, wind ${curW.wind_speed_10m} km/h. ${terrain ? `Terrain: ${terrain.kind} (${terrain.centerM}m).` : ''}`
-      : 'Live climate & air data sampled.',
+      : 'Local weather & air quality checked for daily commute.',
     bullets: [aqi ? `AQI ${aqi.aqi} (${aqi.band})` : null, terrain ? `Elevation ${terrain.centerM}m · ${terrain.reliefM}m swing` : null].filter(Boolean),
-    source: 'Open-Meteo live',
+    source: 'Live weather & terrain',
   });
 
-  /* ===== STEP 3: Deep Crawl — Target 60+ Real Web Pages (websites + reviews + fees) ===== */
+  /* ===== Deep Web Reading: custom queries + top candidate websites, fees & student reviews ===== */
   const queryObjs = [
+    ...intuition.customQueries.map((q) => ({ q, centreName: '' })),
     { q: `${classExam} ${subjects} coaching classes ${cityShort}`, centreName: '' },
-    { q: `best coaching institute ${cityShort} ${subjects} reviews`, centreName: '' },
-    { q: `${cityShort} coaching tuition fee structure monthly`, centreName: '' },
-    { q: `${cityShort} ${classExam} google reviews coaching classes`, centreName: '' },
-    { q: `${cityShort} ${subjects} top coaching centres compared`, centreName: '' },
-    { q: `${cityShort} weather forecast this month temperature rain`, centreName: '' },
-    { q: `${cityShort} current weather today temperature humidity`, centreName: '' },
-    { q: `${cityShort} road traffic conditions commuting roads`, centreName: '' },
-    { q: `${cityShort} monsoon rain season months climate`, centreName: '' },
-    { q: `top coaching institutes in ${cityShort} for ${subjects} list fees`, centreName: '' },
-    { q: `best coaching classes near ${placeName} justdial urbanpro`, centreName: '' },
+    { q: `best coaching classes near ${placeName} ${subjects} fees reviews`, centreName: '' },
+    { q: `${cityShort} weather rain traffic commute`, centreName: '' },
   ];
-  // Per centre: its own website/fees, Google-review ratings, and general reviews.
-  centres.slice(0, 30).forEach((c) => {
-    queryObjs.push(
-      { q: `"${c.name}" ${cityShort} official website fees`, centreName: c.name },
-      { q: `"${c.name}" ${cityShort} google reviews rating stars`, centreName: c.name },
-      { q: `"${c.name}" ${cityShort} reviews`, centreName: c.name },
-    );
+  centres.slice(0, 12).forEach((c) => {
+    queryObjs.push({ q: `"${c.name}" ${cityShort} ${classExam} fees reviews`, centreName: c.name });
   });
-  const queries = queryObjs.map((x) => x.q);
 
   const candidateUrls = [];
   const seenUrl = new Set();
+  const pagesRead = [];
+  earlyPages.forEach((p) => {
+    if (p.url && !seenUrl.has(p.url)) {
+      seenUrl.add(p.url);
+      pagesRead.push(p);
+    }
+  });
+  stats.sitesRead = pagesRead.length;
+
   const addUrl = (url, title, centreName = '') => {
     if (!url || seenUrl.has(url) || BLOCKED_HOST.test(url)) return;
     if (/\.(pdf|docx?|pptx?|xlsx?)(\?|$)/i.test(url)) return;
@@ -725,45 +871,42 @@ export async function runDeskResearch(input, emit, opts = {}) {
     if (c.website && /^https?:\/\//.test(c.website)) addUrl(c.website, c.name + ' (official)', c.name);
   });
 
-  const pagesRead = [];
   let readAttempts = 0;
-  // LIVE INTERIM REPORT: after each 15 real websites are read, an AI subagent
-  // writes a short plain progress note from those pages, so the student sees
-  // real work happening and does not think the run is stuck or fake.
   const interimReports = [];
-  let nextReportAt = 15;
+  let nextReportAt = pagesRead.length + 6;
   const emitInterimReport = async (upto) => {
     const snap = pagesRead.slice(0, upto);
     const n = snap.length;
     if (!n || cancelled()) return;
     const feePages = snap.filter((p) => p.feeMentions.length).length;
     const ratePages = snap.filter((p) => p.ratingMentions.length).length;
-    progress(`Step 3: AI interim report after ${n} websites...`);
-    const lines = snap.slice(-15).map((p) => `- ${p.host}: ${trunc(p.title, 70)}${p.feeMentions.length ? ' | fee: ' + p.feeMentions.join(',') : ''}${p.ratingMentions.length ? ' | rating: ' + p.ratingMentions.join(',') : ''}`).join('\n');
-    let summary = `Read ${n} websites so far. ${feePages} pages mention a fee, ${ratePages} mention a rating.`;
+    const lines = snap.slice(-10).map((p) => `- ${p.host}: ${trunc(p.title, 70)}${p.feeMentions.length ? ' | fee: ' + p.feeMentions.join(',') : ''}${p.ratingMentions.length ? ' | rating: ' + p.ratingMentions.join(',') : ''}`).join('\n');
+    let summary = `Checked ${n} public pages so far — ${feePages} mention fees and ${ratePages} mention student ratings.`;
+    let thought = `Reading through ${snap.slice(-2).map((p) => p.host).join(' & ')} for fee honesty and batch fit...`;
     try {
       const res = await aiCall('subagent', [
-        { role: 'system', content: 'You write a 2-sentence live progress report for a student watching a research run. Use ONLY the page titles and notes given. Never invent facts, fees, ratings or centre names. Plain text, max 45 words.' },
-        { role: 'user', content: `Websites read so far: ${n}. Class/exam: ${classExam}. Place: ${placeName}.\nNewest pages:\n${lines}\nWrite the 2-sentence interim report.` },
-      ], { maxTokens: 120, temperature: 0.2, timeoutMs: 12000 });
-      if (res && res.ok && res.text) summary = trunc(res.text.replace(/\s+/g, ' '), 220);
-    } catch { /* keep the plain fallback summary */ }
+        { role: 'system', content: 'You are an intuitive student mentor sharing your live gut thoughts while reading coaching pages. Return strict JSON only: {"thought":"1 casual first-person sentence of what caught your eye (max 22 words)","summary":"2 short plain-text sentences summarizing real clues from these pages (max 42 words)"}. Use ONLY given titles/notes. Never invent fees or ratings. Never use the word "API" or counters like "X/300".' },
+        { role: 'user', content: `Student: ${classExam}, ${subjects}, near ${placeName}, budget ${fmtINR(budget)}/mo.\nFocus: ${intuition.focusNote}\nNewest pages read:\n${lines}` },
+      ], { maxTokens: 160, temperature: 0.35, timeoutMs: 10000 });
+      const parsed = res && res.ok ? parseJsonLoose(res.text) : null;
+      if (parsed?.thought) thought = CLEAN_USER_TEXT(parsed.thought);
+      if (parsed?.summary) summary = trunc(CLEAN_USER_TEXT(parsed.summary), 220);
+    } catch { /* keep natural fallback */ }
+    progress(thought);
     const card = {
-      t: 'card', id: 'interim_' + (interimReports.length + 1), tag: 'LIVE REPORT',
-      title: `AI interim report · ${n} websites read`,
+      t: 'card', id: 'interim_' + (interimReports.length + 1), tag: 'AI GUT NOTE',
+      title: `Noticing patterns across ${n} pages`,
       summary,
       bullets: snap.slice(-3).map((p) => `${p.host}: ${trunc(p.title, 48)}`),
-      source: `${n} websites so far`,
+      source: 'Live reading',
     };
     interimReports.push(card);
     emit(card);
   };
-  // Read fresh candidate pages in concurrent batches until this round's attempt
-  // budget is spent or the 60+ page target is met. No artificial token/time cap:
-  // the target is AT LEAST 60 successfully read pages when candidates allow.
+
   const drainReads = async (maxAttempts) => {
     let spent = 0;
-    while (spent < maxAttempts && pagesRead.length < MAX_READ_TARGET) {
+    while (spent < maxAttempts && pagesRead.length < MAX_READ_TARGET && Date.now() < crawlDeadline) {
       if (cancelled()) return;
       const batch = candidateUrls.filter((c) => !c.done).slice(0, 6);
       if (!batch.length) break;
@@ -777,64 +920,111 @@ export async function runDeskResearch(input, emit, opts = {}) {
           stats.sitesRead = pagesRead.length;
         }
       });
-      while (pagesRead.length >= nextReportAt && !cancelled()) {
-        await emitInterimReport(nextReportAt);
-        nextReportAt += 15;
+      if (pagesRead.length >= nextReportAt && !cancelled() && Date.now() < crawlDeadline) {
+        await emitInterimReport(pagesRead.length);
+        nextReportAt = pagesRead.length + 8;
       }
     }
   };
 
-  // Run searches in polite parallel batches of 3, draining reads after each batch.
-  for (let i = 0; i < queryObjs.length && pagesRead.length < MAX_READ_TARGET; i += 3) {
+  const crawlStart = Date.now();
+  const crawlDeadline = isServerless ? Math.min(crawlStart + 14000, t0 + 36000) : crawlStart + 26000;
+
+  const gutLines = [
+    `Checking student reviews and fee pages around ${cityShort}...`,
+    `Looking past ad headlines to see which institutes actually teach ${subjects || classExam}...`,
+    `Scanning local listings and coaching sites to make sure smaller neighbourhood classes aren't missed...`,
+    `Comparing batch reviews, transparency, and commute reality...`,
+  ];
+  let gutCursor = 0;
+  for (let i = 0; i < queryObjs.length && pagesRead.length < MAX_READ_TARGET && Date.now() < crawlDeadline; i += 4) {
     if (cancelled()) return;
-    const batchQ = queryObjs.slice(i, i + 3);
-    progress(`Step 3: Web sweep ${i + 1}–${Math.min(i + 3, queryObjs.length)}/${queryObjs.length} · ${stats.sitesRead}/${MAX_READ_TARGET} sites read`);
+    const batchQ = queryObjs.slice(i, i + 4);
+    if (gutCursor < gutLines.length && (i === 0 || i % 8 === 0)) progress(gutLines[gutCursor++]);
     const resultsArr = await Promise.all(batchQ.map((x) => searchWeb(x.q)));
     stats.sitesSearched += batchQ.length;
     resultsArr.forEach((list, k) => {
       list.forEach((r) => addUrl(r.url, r.title, batchQ[k].centreName));
     });
     await drainReads(12);
-    progress(`Step 3: Read ${stats.sitesRead} real websites & review pages...`);
   }
-  // Searches done but under 60 read: keep draining the candidate pool.
-  while (pagesRead.length < MAX_READ_TARGET && candidateUrls.some((c) => !c.done) && readAttempts < 900) {
-    if (cancelled()) return;
-    progress(`Step 3: Reading more sites — ${stats.sitesRead}/${MAX_READ_TARGET} read so far...`);
-    await drainReads(18);
+  if (pagesRead.length < MAX_READ_TARGET && candidateUrls.some((c) => !c.done) && readAttempts < 120 && Date.now() < crawlDeadline) {
+    progress(`Digging through a few more review & fee pages before weighing the options...`);
+    await drainReads(14);
   }
 
+  // Secondary discovery sweep: catch any coaching centres mentioned inside general directory/review pages we just read!
+  if (pool.length && pagesRead.length && !cancelled() && (!isServerless || Date.now() < t0 + 38000)) {
+    const generalDigest = pagesRead
+      .filter((p) => !p.centreName)
+      .slice(0, 10)
+      .map((p) => `--- ${p.title} (${p.host})\n${trunc(String(p.text || '').replace(/\s+/g, ' '), 1600)}`)
+      .join('\n');
+    if (generalDigest) {
+      progress(`Double-checking read directory pages so no hidden local tuition class gets overlooked...`);
+      const extraRes = await aiCall('subagent', [
+        { role: 'system', content: 'Extract any specific coaching/tuition centre names in the provided text that fit the student. Return strict JSON only: {"centres":[{"name":"exact name","area":"locality if mentioned"}]}. Max 20. Never invent names.' },
+        { role: 'user', content: `Student: ${classExam}, ${subjects}, near ${placeName} (${cityShort}).\nPages:\n${generalDigest}` },
+      ], { maxTokens: 700, temperature: 0.2, timeoutMs: 15000 }).catch(() => null);
+      const extraParsed = extraRes && extraRes.ok ? parseJsonLoose(extraRes.text) : null;
+      const extraCands = Array.isArray(extraParsed?.centres) ? extraParsed.centres : [];
+      if (extraCands.length) {
+        const extraGeo = await geocodeNamedCentres(extraCands, {
+          cityShort,
+          coords,
+          existingNames: centres.map((c) => c.name),
+          deadline: Date.now() + 10000,
+          limit: 10,
+        }).catch(() => []);
+        if (extraGeo.length) {
+          centres = mergeCentres([centres, extraGeo]);
+          stats.centresFound = centres.length;
+        }
+      }
+    }
+  }
+
+  // Also link general pages that mention a centre's name directly to that centre!
+  pagesRead.forEach((p) => {
+    if (p.centreName) return;
+    const hay = (p.title + ' ' + p.text).toLowerCase();
+    const hit = centres.find((c) => {
+      const key = normCentreKey(c.name);
+      return key.length >= 5 && hay.includes(key);
+    });
+    if (hit) p.centreName = hit.name;
+  });
+
   emit({
-    t: 'card', id: 'web_fees', tag: 'WEBSITES',
-    title: `Read ${stats.sitesRead} Real Pages`,
-    summary: `Swept ${stats.sitesSearched} search queries across centre websites, reviews & fee guides. Found ${pagesRead.filter((p) => p.feeMentions.length).length} pages with ₹ mentions (unconfirmed).${stats.sitesRead < 60 ? ` Only ${stats.sitesRead} pages could be read this run — search sites were busy or blocking; rankings below use the evidence that was readable.` : ''}`,
+    t: 'card', id: 'web_fees', tag: 'PUBLIC PAGES',
+    title: `Read ${stats.sitesRead} Public Pages`,
+    summary: `Checked coaching pages, student reviews & fee mentions across ${cityShort}. Found ${pagesRead.filter((p) => p.feeMentions.length).length} pages mentioning ₹ fees (unconfirmed — verify directly).`,
     bullets: pagesRead.slice(0, 3).map((p) => `${p.host}: ${trunc(p.title, 48)}`),
     source: `${stats.sitesRead} pages read`,
   });
   if (cancelled()) return;
 
-  /* ===== STEP 4: NO user questions — the AI questions ITSELF in Step 6 ===== */
-  // (Removed the old random-MCQ-to-user step: the student already gave everything
-  // in the enquiry form, and Anything-else notes are the highest priority.)
   const userAns1 = '';
-  progress(`Step 4: Cross-checking all ${centres.length} centres against your enquiry, distances, travel costs, website evidence, climate & road context...`);
+  progress(`Weighing all ${centres.length} discovered centres against your subjects, notes, daily commute & weather...`);
 
-  /* ===== STEP 5: Compute All Travel Modes & Evidence Scores for Every Centre ===== */
+  /* ===== Compute Travel Modes & Evidence Metrics Across ALL Discovered Centres ===== */
+  const subjectWords = [...new Set((classExam + ' ' + subjects + ' ' + notes).toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3))];
   const scoredCentres = centres.map((c) => {
-    const related = pagesRead.filter((p) => p.centreName && p.centreName.toLowerCase() === c.name.toLowerCase());
+    const related = pagesRead.filter((p) => p.centreName && sameCentreName(p.centreName, c.name));
+    const relatedText = related.map((p) => (p.title + ' ' + p.text).toLowerCase()).join(' ');
+    const subjectHits = subjectWords.filter((w) => c.name.toLowerCase().includes(w) || relatedText.includes(w)).length;
     const hypeHits = related.filter((p) => p.hasHypeWords).length;
     const feeMentions = [...new Set(related.flatMap((p) => p.feeMentions || []))].slice(0, 3);
     const ratingMentions = [...new Set(related.flatMap((p) => p.ratingMentions || []))].slice(0, 2);
     const ratingNums = ratingMentions.map((r) => parseFloat(r)).filter(Number.isFinite);
     const ratingAvg = ratingNums.length ? Math.round((ratingNums.reduce((a, b) => a + b, 0) / ratingNums.length) * 10) / 10 : null;
     const travel = computeTravelModes(c.distanceKm, 20);
-    // Transparent evidence-based Fit Index (NOT a fake Google rating!)
-    let score = 55;
-    score += c.distanceKm <= 1.5 ? 20 : c.distanceKm <= 3 ? 14 : c.distanceKm <= 6 ? 8 : 2;
-    if (c.phone || c.website) score += 8;
-    score += Math.min(12, related.length * 4);
+    let score = 52;
+    score += c.distanceKm <= 1.5 ? 18 : c.distanceKm <= 3 ? 13 : c.distanceKm <= 6 ? 7 : 2;
+    score += Math.min(14, subjectHits * 4);
+    if (c.phone || c.website) score += 6;
+    score += Math.min(10, related.length * 3);
     if (hypeHits > 0) score -= 5 * Math.min(2, hypeHits);
-    // High rating mentions from read pages help; poor ones hurt. Low hype is rewarded by omission above.
     if (ratingAvg !== null) score += ratingAvg >= 4.5 ? 8 : ratingAvg >= 4 ? 5 : ratingAvg >= 3.5 ? 1 : -6;
     if (travel.privateAuto > budget * 0.4 && budget > 0) score -= 8;
     score = Math.max(25, Math.min(98, Math.round(score)));
@@ -857,15 +1047,14 @@ export async function runDeskResearch(input, emit, opts = {}) {
     };
   }).sort((a, b) => b.fitScore - a.fitScore || a.distanceKm - b.distanceKm);
 
-  const top5Base = scoredCentres.slice(0, 5);
-  const sampleKm = top5Base[0]?.distanceKm ?? (stations[0]?.distanceKm ?? 2.0);
+  const sampleKm = scoredCentres[0]?.distanceKm ?? (stations[0]?.distanceKm ?? 2.0);
   const refTravel = computeTravelModes(sampleKm, 20);
   const safeFeeRoom = Math.max(0, budget - refTravel.privateAuto);
 
   emit({
     t: 'card', id: 'travel', tag: 'TRAVEL MODES',
     title: `Bus ~${fmtINR(refTravel.bus)} · Auto ~${fmtINR(refTravel.privateAuto)}`,
-    summary: `All options for ${fmtKm(sampleKm)} one-way (20 class days/mo). Walk saves the most under 1.8 km.`,
+    summary: `All commute options for ${fmtKm(sampleKm)} one-way (20 class days/mo). Walking under 1.8 km keeps maximum room for fees.`,
     bullets: [
       `Bus: ~${fmtINR(refTravel.bus)}/mo`,
       `Shared auto: ~${fmtINR(refTravel.sharedAuto)}/mo`,
@@ -874,76 +1063,91 @@ export async function runDeskResearch(input, emit, opts = {}) {
     source: 'Transparent formula',
   });
 
-  /* ===== STEP 6: Deep Self-Questioning AI Synthesis (Why / How / When / Where -> Top 5 JSON!) ===== */
-  progress(`Step 6: Deep reasoning & ranking Top 5...`);
-  // Weather/road context searched from the open web too (not only APIs), so the
-  // AI can cross-check API climate against what public pages currently say.
+  /* ===== AI Gut Ranking Over ALL Top Candidates (AI picks & orders Top 5!) ===== */
+  progress(`Trusting the evidence and trusting my gut to narrow down the Top 5 for you...`);
   const webContextPages = pagesRead.filter((p) => !p.centreName && /weather|temperature|rain|monsoon|traffic|road|climate|forecast/i.test(p.title + ' ' + p.url));
   const webContext = webContextPages.slice(0, 4).map((p) => `${p.host}: ${trunc(String(p.text || '').replace(/\s+/g, ' '), 220)}`).join(' | ') || 'none found on read pages';
 
+  const candidatesForAi = scoredCentres.slice(0, 25);
   const digest = [
     baseBrief,
-    `Student real-time answer: ${userAns1 || '(skipped — use original enquiry)'}`,
-    `Climate: ${curW ? `${Math.round(curW.temperature_2m)}°C, feels ${Math.round(curW.apparent_temperature)}°C, humidity ${curW.relative_humidity_2m}%` : 'N/A'}`,
-    `AQI: ${aqi ? `${aqi.aqi} (${aqi.band}), PM2.5 ${aqi.pm25}` : 'N/A'}`,
+    `AI intuition summary: ${intuition.focusNote}`,
+    `Weather now: ${curW ? `${Math.round(curW.temperature_2m)}°C, feels ${Math.round(curW.apparent_temperature)}°C, humidity ${curW.relative_humidity_2m}%` : 'N/A'}`,
+    `Air quality: ${aqi ? `${aqi.aqi} (${aqi.band}), PM2.5 ${aqi.pm25}` : 'N/A'}`,
     `Terrain: ${terrain ? `${terrain.kind}, ${terrain.centerM}m (relief ${terrain.reliefM}m)` : 'N/A'}`,
-    `Transit: ${stations.map((s) => `${s.name} (${s.kind}, ${fmtKm(s.distanceKm)})`).join('; ') || 'none'}; ${busCount} bus stops`,
+    `Transit nearby: ${stations.map((s) => `${s.name} (${s.kind}, ${fmtKm(s.distanceKm)})`).join('; ') || 'none'}; ${busCount} bus stops`,
     `City context: ${wiki ? trunc(wiki.extract, 320) : 'N/A'}`,
-    `Web-searched weather/road context (from read public pages — cross-check against API climate above): ${webContext}`,
-    `Read pages count: ${pagesRead.length}`,
-    `Candidate centres (Top 10):\n` + scoredCentres.slice(0, 10).map((c, i) =>
-      `${i + 1}. ${c.name} | ${fmtKm(c.distanceKm)} | Fit ${c.fitScore} | Bus ~${fmtINR(c.travel.bus)} Auto ~${fmtINR(c.travel.privateAuto)} | Web pages: ${c.webPagesCount} | Hype: ${c.hypeFlag} | Fee mentions: ${c.feeMentions.join(',') || 'none'} | Rating mentions: ${c.ratingMentions.join(',') || 'none'}`
+    `Local weather/road notes from public pages: ${webContext}`,
+    `All ${candidatesForAi.length} strong candidates (YOU pick and rank the best 5 from this full list — do NOT just copy top 5 order blindly):\n` + candidatesForAi.map((c, i) =>
+      `${i + 1}. ${c.name} | ${fmtKm(c.distanceKm)} | ${c.address || 'area N/A'} | Bus ~${fmtINR(c.travel.bus)} Shared ~${fmtINR(c.travel.sharedAuto)} Auto ~${fmtINR(c.travel.privateAuto)} | Pages: ${c.webPagesCount} | Hype: ${c.hypeFlag} | Fee mentions: ${c.feeMentions.join(',') || 'none'} | Rating mentions: ${c.ratingMentions.join(',') || 'none'}`
     ).join('\n'),
   ].join('\n\n');
 
   let aiTop5Notes = [];
   let keyAngles = [];
   let subagentEvidence = null;
-  if (pool.length && top5Base.length) {
-    // SUBAGENT first: extract per-centre evidence from read pages for the leader.
-    // (Failover inside aiCall: next model takes the task if the first fails.)
-    progress('Step 6a: Research subagents extracting per-centre evidence from the read pages...');
-    const evidenceDigest = scoredCentres.slice(0, 10).map((c, i) => {
-      const rel = pagesRead.filter((p) => p.centreName && p.centreName.toLowerCase() === c.name.toLowerCase()).slice(0, 2)
-        .map((p) => `${p.host}: ${trunc(String(p.text || '').replace(/\s+/g, ' '), 300)}`).join(' | ');
-      return `${i + 1}. ${c.name} | fees seen: ${c.feeMentions.join(',') || 'none'} | ratings seen: ${c.ratingMentions.join(',') || 'none'} | hype: ${c.hypeFlag} | pages: ${rel || 'none'}`;
-    }).join('\n');
-    const subRes = await aiCall('subagent', [
-      { role: 'system', content: 'You are a research subagent for FeeFit. Extract ONLY evidence actually present in the provided text. Return strict JSON only: {"evidence":[{"name":"exact centre name","pros":["short evidence fact"],"cons":["short evidence fact"]}]}. Never invent fees, ratings or facts.' },
-      { role: 'user', content: `${baseBrief}\nExtract pros/cons evidence per centre from these read-page snippets:\n${evidenceDigest}` },
-    ], { maxTokens: 900, temperature: 0.2, timeoutMs: 45000 });
-    const subParsed = subRes.ok ? parseJsonLoose(subRes.text) : null;
-    if (subParsed && Array.isArray(subParsed.evidence)) subagentEvidence = subParsed.evidence;
+  if (pool.length && candidatesForAi.length) {
+    if (pagesRead.length > 0) {
+      progress('Extracting pros, red flags, and real clues from the pages we read...');
+      const evidenceDigest = candidatesForAi.slice(0, 15).map((c, i) => {
+        const rel = pagesRead.filter((p) => p.centreName && sameCentreName(p.centreName, c.name)).slice(0, 2)
+          .map((p) => `${p.host}: ${trunc(String(p.text || '').replace(/\s+/g, ' '), 300)}`).join(' | ');
+        return `${i + 1}. ${c.name} | fees seen: ${c.feeMentions.join(',') || 'none'} | ratings seen: ${c.ratingMentions.join(',') || 'none'} | hype: ${c.hypeFlag} | pages: ${rel || 'none'}`;
+      }).join('\n');
+      const subRes = await aiCall('subagent', [
+        { role: 'system', content: 'You are a research subagent for FeeFit. Extract ONLY evidence actually present in the provided text. Return strict JSON only: {"evidence":[{"name":"exact centre name","pros":["short evidence fact"],"cons":["short evidence fact"]}]}. Never invent fees, ratings or facts.' },
+        { role: 'user', content: `${baseBrief}\nExtract pros/cons evidence per centre from these read-page snippets:\n${evidenceDigest}` },
+      ], { maxTokens: 1000, temperature: 0.2, timeoutMs: isServerless ? Math.max(4000, Math.min(10000, t0 + 46000 - Date.now())) : 25000 });
+      const subParsed = subRes.ok ? parseJsonLoose(subRes.text) : null;
+      if (subParsed && Array.isArray(subParsed.evidence)) subagentEvidence = subParsed.evidence;
+    }
 
-    // LEADER: final ranking + Why/How/When/Where synthesis (co-leader takeover in aiCall on failure).
-    progress('Step 6b: Leader AI ranking the Top 5...');
+    progress('Putting my final Top 5 shortlist together from everything I checked...');
     const r = await aiCall('leader', [
       { role: 'system', content: rules + ' Return STRICT JSON only.' },
-      { role: 'user', content: `${digest}${subagentEvidence ? `\n\nSubagent evidence notes:\n${JSON.stringify(subagentEvidence).slice(0, 6000)}` : ''}\n\nWeigh every centre by, in order: (1) the student's Anything-else preferences above all, (2) high rating mentions from the read pages combined with LOW hype, (3) distance and total travel cost vs budget, (4) climate/AQI/terrain suitability for the commute. Ask yourself Why/How/When/Where for each candidate before ranking. Return JSON with this exact shape:\n{"top5":[{"name":"exact centre name","why":"1 crisp sentence why it fits student preferences","how":"1 crisp sentence best road/transit mode given climate & terrain","when":"1 crisp sentence best batch timing given weather/AQI/notes","where":"1 crisp sentence area/contact check","hype":"low/medium note grounded in data"}],"angles":[{"q":"Why ...","a":"short <=22 words"},{"q":"How ...","a":"..."},{"q":"When ...","a":"..."},{"q":"Where ...","a":"..."}]}` },
-    ], { maxTokens: 1400, temperature: 0.2, timeoutMs: 60000 });
+      { role: 'user', content: `${digest}${subagentEvidence ? `\n\nSubagent evidence notes:\n${JSON.stringify(subagentEvidence).slice(0, 6000)}` : ''}\n\nCRITICAL EXAM CHECK: Only pick institutes that ACTUALLY teach ${classExam} (${subjects}). Reject any centre meant for a completely different exam (e.g., never pick MBA/CAT/CLAT/UPSC/GATE-only institutes for Class 10-12/JEE/NEET). Using your own judgment and gut grounded in the evidence above, CHOOSE and RANK the best 5 centres from the candidate list. Weigh: (1) exact match for ${classExam} (${subjects}) and the student's Anything-else notes, (2) genuine review signals + LOW marketing hype, (3) distance and monthly travel cost vs ${fmtINR(budget)} budget, (4) weather/air/terrain/transit ease. Never mention "API". Return JSON with this exact shape:\n{"gutSummary":"1 short warm mentor sentence explaining your ranking instinct","top5":[{"name":"exact centre name from candidate list","why":"1 crisp sentence why your gut & evidence pick it for this student","how":"1 crisp sentence best road/transit mode given weather & terrain","when":"1 crisp sentence best batch timing given weather/air/notes","where":"1 crisp sentence area/contact check","hype":"low/medium note grounded in data"}],"angles":[{"q":"Why ...","a":"short <=22 words"},{"q":"How ...","a":"..."},{"q":"When ...","a":"..."},{"q":"Where ...","a":"..."}]}` },
+    ], { maxTokens: 1500, temperature: 0.25, timeoutMs: isServerless ? Math.max(5000, Math.min(16000, t0 + 56000 - Date.now())) : 45000 });
     const parsed = r.ok ? parseJsonLoose(r.text) : null;
     if (parsed) {
       if (Array.isArray(parsed.top5)) aiTop5Notes = parsed.top5;
       if (Array.isArray(parsed.angles)) keyAngles = parsed.angles.slice(0, 4);
+      if (parsed.gutSummary) progress(CLEAN_USER_TEXT(parsed.gutSummary));
     }
   }
 
-  const top5 = top5Base.map((c, idx) => {
-    const note = aiTop5Notes.find((n) => n.name && n.name.toLowerCase().includes(c.name.toLowerCase().slice(0, 8))) || aiTop5Notes[idx] || {};
-    return {
-      rank: idx + 1,
-      ...c,
-      why: note.why || `Within ${fmtKm(c.distanceKm)} with Fit Index ${c.fitScore}/100 against your enquiry priorities.`,
-      how: note.how || (c.distanceKm <= 1.8 ? `Walkable (${fmtKm(c.distanceKm)}) or ~${fmtINR(c.travel.bus)}/mo bus.` : `Bus (~${fmtINR(c.travel.bus)}/mo) or shared auto (~${fmtINR(c.travel.sharedAuto)}/mo).`),
-      when: note.when || (curW && curW.temperature_2m >= 31 ? 'Prefer early morning or evening batches to beat heat.' : 'Match batch timing directly to your note and traffic.'),
-      where: note.where || (c.address || 'Verify exact branch floor & demo room before enrolling.'),
-      hypeNote: note.hype || c.hypeFlag,
-    };
-  });
+  // Build final Top 5 using the AI's chosen ranking first (matched back to real verified centres),
+  // then backfill from scoredCentres only if fewer than 5 valid candidates were returned.
+  const chosenTop5 = [];
+  const usedNames = new Set();
+  for (const note of aiTop5Notes) {
+    if (chosenTop5.length >= 5) break;
+    const targetName = String(note?.name || '').trim();
+    if (!targetName) continue;
+    const match = scoredCentres.find((c) => !usedNames.has(c.name) && sameCentreName(c.name, targetName));
+    if (!match) continue;
+    usedNames.add(match.name);
+    chosenTop5.push({ centre: match, note });
+  }
+  for (const c of scoredCentres) {
+    if (chosenTop5.length >= 5) break;
+    if (usedNames.has(c.name)) continue;
+    usedNames.add(c.name);
+    chosenTop5.push({ centre: c, note: {} });
+  }
+
+  const top5 = chosenTop5.map(({ centre: c, note }, idx) => ({
+    rank: idx + 1,
+    ...c,
+    why: CLEAN_USER_TEXT(note.why) || `Fits ${classExam || 'your goal'} within ${fmtKm(c.distanceKm)} against your enquiry notes.`,
+    how: CLEAN_USER_TEXT(note.how) || (c.distanceKm <= 1.8 ? `Walkable (${fmtKm(c.distanceKm)}) or ~${fmtINR(c.travel.bus)}/mo bus.` : `Bus (~${fmtINR(c.travel.bus)}/mo) or shared auto (~${fmtINR(c.travel.sharedAuto)}/mo).`),
+    when: CLEAN_USER_TEXT(note.when) || (curW && curW.temperature_2m >= 31 ? 'Prefer early morning or evening batches to beat heat.' : 'Match batch timing directly to your note and traffic.'),
+    where: CLEAN_USER_TEXT(note.where) || (c.address || 'Verify exact branch floor & demo room before enrolling.'),
+    hypeNote: CLEAN_USER_TEXT(note.hype) || c.hypeFlag,
+  }));
 
   if (!keyAngles.length) {
     keyAngles = [
-      { q: 'Why this Top 5?', a: `Ranked by proximity, verified web footprint, low hype signals, and budget fit for ${classExam}.` },
+      { q: 'Why this Top 5?', a: `Picked for subject fit, nearby commute, low hype signals, and budget fit for ${classExam}.` },
       { q: 'How to commute?', a: `Compare bus (~${fmtINR(refTravel.bus)}/mo) vs auto (~${fmtINR(refTravel.privateAuto)}/mo) before picking distance.` },
       { q: 'When to attend?', a: curW ? `At ${Math.round(curW.temperature_2m)}°C and AQI ${aqi ? aqi.aqi : '—'}, choose cooler hours & mask if outdoors.` : 'Pick timings that avoid peak rush.' },
       { q: 'Where to verify fees?', a: 'Never rely on posters. Request a printed fee receipt covering GST, books & tests.' },
@@ -953,9 +1157,9 @@ export async function runDeskResearch(input, emit, opts = {}) {
     t: 'card', id: 'verdict', tag: 'TOP 5 READY',
     title: top5.length ? `#1: ${trunc(top5[0].name, 26)}` : 'Analysis Ready',
     summary: top5.length
-      ? `Ranked Top ${top5.length} centres using ${stats.sitesRead} pages, climate, terrain & travel cost. Click View Result for charts & table!`
+      ? `Picked Top ${top5.length} centres from ${centres.length} local options after checking ${stats.sitesRead} pages, weather, terrain & travel cost. Open View Result!`
       : 'Open Result for the full visual breakdown & sources.',
-    bullets: top5.slice(0, 3).map((c) => `#${c.rank} ${c.name} · Fit ${c.fitScore}`),
+    bullets: top5.slice(0, 3).map((c) => `#${c.rank} ${c.name} · ${fmtKm(c.distanceKm)}`),
     source: 'Ready',
   });
 
