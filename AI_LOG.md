@@ -13,6 +13,7 @@ code, assets, copy or metadata were copied from any other project.
 | Kilo (prime-intellect/intellect-4), via Kilo CLI | Paper restyle of the Studio at the human's request: removed the Antigravity sci-fi overrides, rethemed to the landing page's paper look (cream paper, typewriter fonts, red ink stamps, light map tiles). Also added the two start option frames (School & Coaching Finder, Scam Finder) and the Scam Finder red-flag checklist at the human's request. No fees, centres or map data touched; the checklist only counts student-entered ticks. |
 | DeepSeek V4.1 Flash 1214 (Free), via OpenCode | Upgraded Scam Finder with the AI layer at the human's request ("use maximum AI"): pasted-offer textarea, deterministic phrase scan, centre-name map check, quoted-fee vs budget check, AI prompt with strict honesty guards (never declares fraud, pasted text treated as untrusted) and a labelled fallback summary. Also fixed the landing page's paper backgrounds (missing url() on CSS data URIs), wired the official logo (header, footer, favicons), applied the two downloaded typewriter fonts locally, and updated landing copy, FAQ, README and demo script for the two tools. |
 | Kilo (prime-intellect/intellect-4), via Kilo CLI | FadeContent integration on the full landing page at the human's request: copied React Bits' open-source FadeContent component (mist effect, gsap) into `src/FadeContent.jsx`, wrapped every landing section in it via `src/main.jsx` → `fade-boot.js`. Component is credited to React Bits; no fees, centres or map data touched. |
+| Antigravity (Gemini), via CLI | Configured Vercel deployment (`vercel.json` + `api/index.mjs` + shared `scripts/api-handler.mjs`), upgraded mobile landing layout (`<=768px`), wired server-side AI provider pool (`Groq`, `Gemini`, `OpenRouter`, `TokenHarbor`, `Nvidia`, `TokenRouter`), and upgraded the Research Desk (`scripts/desk.mjs`) with gut-driven AI reasoning, multi-source centre discovery, and serverless time-budgeting. |
 
 ## Human decisions
 
@@ -26,6 +27,8 @@ code, assets, copy or metadata were copied from any other project.
 - Scam Finder: the human asked for two option frames at the studio start — Scam Finder and School & Coaching Finder. The checklist items and tally wording were chosen so FeeFit never labels a real centre a scam; it counts only student-entered ticks and generic advice. Human-reviewed before submission.
 - Scam Finder AI: the human asked for the Scam Finder to use AI ("maximum AI" for the hackathon). The AI read is limited to warning signs from the student's ticks, the pasted offer text, the map name check and the fee-vs-budget check; the prompt forbids declaring fraud and treats the pasted message as untrusted. The AI runs only when the student presses "Analyse with AI". Human-reviewed before submission.
 - Official logo and fonts: the human supplied the logo image and the two typewriter fonts (Shine Typewriter, Mom's Typewriter) and asked for them to be used on the site. The logo was cropped/resized locally for the header, footer and favicons; no changes were made to its artwork.
+- Natural gut-driven Research Desk & zero misses: the human rejected rigid step-counter logs (`Step N`, `4/300`) and technical `"API"` wording in user-facing output, and directed that AI discovery cover smaller local coaching classes alongside major institutes without missing options or hallucinating off-exam centres.
+- Mobile-only landing layout: the human requested mobile-only (`<=768px`) refinements while preserving the desktop landing page unchanged.
 
 ## Reference inspection (structure only)
 
@@ -75,6 +78,7 @@ session credentials were not used or embedded anywhere.
 - FadeContent landing check (Playwright): all 8 landing sections wrapped in
   `.fc-inner`, hero fades on load, sections reveal on scroll, ticket widget
   listener still updates after React mount, no console errors.
+- Production Vercel verification (21 Dec 2026): `npm test` passed all 35 checks; live `https://feefit.vercel.app/` and `/studio` returned HTTP 200; live `POST /api/desk` (Andheri West, Class 12 JEE, ₹3,500/mo) discovered 45 centres within 10 km, read 8 public pages, and streamed the final Top 5 dossier within Vercel's 60s limit (`57.3s`); live `POST /api/scam/scan` completed in `8.0s`.
 
 ## Statement
 
