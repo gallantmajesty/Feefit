@@ -36,10 +36,14 @@ function buildScamPool() {
   add('Groq', 'qwen/qwen3.8-27b', 'https://api.groq.com/openai/v1', ENV.GROQ_API_KEY);
   add('Gemini', 'gemini-flash-lite-latest', 'https://generativelanguage.googleapis.com/v1beta/openai', ENV.GEMINI_API_KEY);
   add('OpenRouter', 'openrouter/free', 'https://openrouter.ai/api/v1', ENV.OPENROUTER_API_KEY);
+  add('TokenRouter', 'deepseek/deepseek-v4.1-flash-1214-free', 'https://api.tokenrouter.com/v1', ENV.TOKENROUTER_API_KEY);
   add('TokenHarbor', 'deepseek-v4.1-flash:free', 'https://tokenharbor.ai/v1', ENV.TOKENHARBOR_API_KEY);
   add('TokenHarbor', 'mimo-v2.6-flash:free', 'https://tokenharbor.ai/v1', ENV.TOKENHARBOR_API_KEY);
   add('TokenHarbor', 'deepseek-v4-flash:free', 'https://tokenharbor.ai/v1', ENV.TOKENHARBOR_API_KEY);
   add('TokenHarbor', 'mimo-v2.5:free', 'https://tokenharbor.ai/v1', ENV.TOKENHARBOR_API_KEY);
+  add('Mistral', 'mistral-small-latest', 'https://api.mistral.ai/v1', ENV.MISTRAL_API_KEY);
+  add('DeepSeek', 'deepseek-chat', 'https://api.deepseek.com/v1', ENV.DEEPSEEK_API_KEY);
+  add('Nvidia', 'qwen/qwen4-35b-a3b', 'https://integrate.api.nvidia.com/v1', ENV.NVIDIA_API_KEY);
   return p;
 }
 
