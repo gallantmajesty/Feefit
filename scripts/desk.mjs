@@ -679,12 +679,12 @@ function isRelevantPage(page, cityAscii, classExam, subjects) {
   return false;
 }
 
-async function readPage(url) {
+async function readPage(url, timeoutMs = 5500) {
   try {
     const raw = await fetchText(url, {
       headers: { Accept: 'text/html,application/xhtml+xml,application/pdf,text/plain;q=0.9,*/*;q=0.5', 'Accept-Language': 'en-IN,en;q=0.8' },
       redirect: 'follow',
-    }, 6000);
+    }, timeoutMs);
     let title = hostOf(url);
     let text = '';
     let subLinks = [];
@@ -1105,7 +1105,7 @@ export async function runDeskResearch(input, emit, opts = {}) {
 
     const roundStart = Date.now();
     const roundDeadline = phase === 'sweep'
-      ? roundStart + (isServerless ? 32000 : 38000)
+      ? roundStart + (isServerless ? 22000 : 38000)
       : roundStart + (isServerless ? 12000 : 120000);
 
     const drainReads = async (maxAttempts) => {
@@ -1116,7 +1116,8 @@ export async function runDeskResearch(input, emit, opts = {}) {
         if (!batch.length) break;
         batch.forEach((c) => { c.done = true; });
         spent += batch.length;
-        const fetched = await Promise.all(batch.map((c) => readPage(c.url).then((p) => ({ ...p, centreName: c.centreName }))));
+        const pageTimeout = Math.min(5500, Math.max(1500, roundDeadline - Date.now()));
+        const fetched = await Promise.all(batch.map((c) => readPage(c.url, pageTimeout).then((p) => ({ ...p, centreName: c.centreName }))));
         fetched.forEach((p) => {
           if (state.pagesRead.length < MAX_READ_TARGET && isRelevantPage(p, cityAscii, classExam, subjects)) {
             if ((hostCounts[p.host] || 0) >= 12) return;
@@ -1173,7 +1174,7 @@ export async function runDeskResearch(input, emit, opts = {}) {
     }
 
     // Secondary discovery from newly read general pages (if time remains in this round)
-    if (pool.length && state.pagesRead.length && !cancelled() && Date.now() < roundDeadline - 6000) {
+    if (pool.length && state.pagesRead.length && !cancelled() && (!isServerless || Date.now() < roundStart + 32000)) {
       const generalDigest = state.pagesRead
         .filter((p) => !p.centreName)
         .slice(-12)
@@ -1183,7 +1184,7 @@ export async function runDeskResearch(input, emit, opts = {}) {
         const extraRes = await aiCall('subagent', [
           { role: 'system', content: 'Extract any specific coaching/tuition centre names in the provided text that fit the student and city. Return strict JSON only: {"centres":[{"name":"exact name","area":"locality if mentioned"}]}. Max 18. Never invent names.' },
           { role: 'user', content: `Student: ${classExam}, ${subjects}, near ${placeAscii} (${cityAscii}).\nPages:\n${generalDigest}` },
-        ], { maxTokens: 600, temperature: 0.2, timeoutMs: 8000 }).catch(() => null);
+        ], { maxTokens: 600, temperature: 0.2, timeoutMs: 6000 }).catch(() => null);
         const extraParsed = extraRes && extraRes.ok ? parseJsonLoose(extraRes.text) : null;
         const extraCands = Array.isArray(extraParsed?.centres) ? extraParsed.centres : [];
         if (extraCands.length) {
@@ -1191,7 +1192,7 @@ export async function runDeskResearch(input, emit, opts = {}) {
             cityShort: cityAscii,
             coords: state.coords,
             existingNames: state.centres.map((c) => c.name),
-            deadline: Math.min(roundDeadline - 1000, Date.now() + 6000),
+            deadline: Date.now() + 5000,
             limit: 6,
           }).catch(() => []);
           if (extraGeo.length) {
@@ -1212,6 +1213,7 @@ export async function runDeskResearch(input, emit, opts = {}) {
       state.queryCursor >= state.queryObjs.length &&
       !state.candidateUrls.some((c) => !c.done) &&
       (state.expansionWaves || 0) < 3 &&
+      (!isServerless || Date.now() < roundStart + 40000) &&
       !cancelled()
     ) {
       state.expansionWaves = (state.expansionWaves || 0) + 1;
@@ -1228,7 +1230,7 @@ export async function runDeskResearch(input, emit, opts = {}) {
         const expRes = await aiCall('subagent', [
           { role: 'system', content: 'Generate 10 fresh, hyper-targeted web search queries to find more local coaching classes, fee brochures/PDFs, batch schedules, and honest student reviews in the target Indian city. Return strict JSON only: {"queries":["query 1","query 2",...]}.' },
           { role: 'user', content: `City: ${cityAscii}, Spot: ${placeAscii}, Exam: ${classExam}, Subjects: ${subjects}, Notes: ${notes}, Already found centres: ${knownList}` },
-        ], { maxTokens: 450, temperature: 0.4, timeoutMs: 8000 }).catch(() => null);
+        ], { maxTokens: 450, temperature: 0.4, timeoutMs: 6000 }).catch(() => null);
         const expParsed = expRes && expRes.ok ? parseJsonLoose(expRes.text) : null;
         if (Array.isArray(expParsed?.queries) && expParsed.queries.length) {
           nextQueries = expParsed.queries.map((q) => asciiPlace(String(q || '').trim())).filter(Boolean).slice(0, 12);
