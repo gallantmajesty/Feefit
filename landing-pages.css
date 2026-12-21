@@ -989,11 +989,10 @@
 }
 
 @media (max-width: 640px) {
-  .lp-vs-grid, .lp-pipe, .lp-tool-stack, .lp-seals { grid-template-columns: 1fr; }
+  .lp-vs-grid, .lp-pipe { grid-template-columns: 1fr; }
   .lp-ticket-stub { flex-direction: column; }
   .lp-fee-row { grid-template-columns: 1fr auto; }
   .lp-fee-row > span:first-child { grid-column: 1 / -1; color: var(--lp-ink-soft); font-size: 0.72rem; }
-  .lp-travel-strip { grid-template-columns: 1fr; }
   .lp-footer { flex-direction: column; align-items: flex-start; }
 }
 
@@ -1091,4 +1090,266 @@
 }
 @media (max-width: 640px) {
   .lp-pipe { grid-template-columns: 1fr; }
+}
+
+/* =====================================================================
+   MOBILE-ONLY LANDING UPGRADES (<= 768px; desktop completely untouched)
+   ===================================================================== */
+@media (max-width: 768px) {
+  .lp-pages {
+    overflow-x: clip;
+    padding: 8px 0 22px;
+  }
+
+  .lp-wrap {
+    width: calc(100% - 28px);
+  }
+
+  .lp-sec {
+    padding: 26px 0;
+  }
+
+  .lp-coffee {
+    padding: 14px 0 22px;
+    background-size: auto 104%;
+    background-position: center -22px;
+  }
+
+  .lp-h2 {
+    font-size: clamp(1.48rem, 6.8vw, 2.05rem);
+    line-height: 1.1;
+    margin-bottom: 8px;
+  }
+
+  .lp-sub {
+    font-size: 0.86rem;
+    line-height: 1.5;
+    margin-bottom: 18px;
+  }
+
+  /* Page 3: readable full-width typewriter notes */
+  .lp-vs-grid {
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+
+  .lp-pipe {
+    gap: 12px;
+  }
+
+  .lp-pipe-img {
+    max-width: 100%;
+  }
+
+  /* Page 4: thumb-friendly scam toggle + slip */
+  .lp-scam-grid {
+    gap: 14px;
+  }
+
+  .lp-msg-slip {
+    padding: 16px;
+    transform: rotate(-0.15deg);
+  }
+
+  .lp-msg-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .lp-msg-tabs .lp-chip {
+    min-height: 44px;
+    padding: 8px 10px;
+    font-size: 0.78rem;
+    text-align: center;
+  }
+
+  .lp-msg-quote {
+    padding: 13px 14px;
+    font-size: 0.88rem;
+    line-height: 1.65;
+  }
+
+  .lp-scan-readout {
+    padding: 18px 16px;
+  }
+
+  .lp-scan-stamp {
+    font-size: 0.85rem;
+    transform: rotate(-1deg);
+  }
+
+  .lp-flag-list {
+    font-size: 0.82rem;
+    line-height: 1.5;
+  }
+
+  .lp-scan-readout .lp-btn {
+    width: 100%;
+    min-height: 48px;
+  }
+
+  /* Page 5: Studio preview — no iOS input zoom, compact 3-col travel, horizontal tool cards */
+  .lp-studio-grid {
+    gap: 16px;
+  }
+
+  .lp-demo-sheet {
+    padding: 20px 16px 18px;
+    transform: none;
+  }
+
+  .lp-cap-bar {
+    gap: 6px 12px;
+    padding-bottom: 12px;
+    margin-bottom: 10px;
+  }
+
+  .lp-cap-num {
+    font-size: 1.55rem;
+  }
+
+  .lp-fee-row {
+    gap: 6px 10px;
+    padding: 10px 0;
+  }
+
+  .lp-fee-input input {
+    width: 112px;
+    min-height: 42px;
+    padding: 8px 10px;
+    font-size: 16px;
+  }
+
+  .lp-travel-strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    margin-top: 12px;
+    padding-top: 10px;
+  }
+
+  .lp-tmode {
+    padding: 9px 6px;
+  }
+
+  .lp-tmode b {
+    font-size: 0.84rem;
+  }
+
+  .lp-tmode span {
+    font-size: 0.6rem;
+    letter-spacing: 0.02em;
+  }
+
+  .lp-tool-stack {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .lp-tool-card {
+    display: grid;
+    grid-template-columns: 74px minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    align-items: center;
+    text-align: left;
+    gap: 4px 14px;
+    padding: 16px 16px 15px;
+  }
+
+  .lp-tool-card img {
+    grid-row: 1 / -1;
+    max-width: 74px;
+    margin-bottom: 0;
+  }
+
+  .lp-tool-card strong {
+    align-self: end;
+    font-size: 0.92rem;
+  }
+
+  .lp-tool-card span:not(.lp-soon-stamp) {
+    align-self: start;
+    margin-top: 0;
+    font-size: 0.78rem;
+    line-height: 1.4;
+  }
+
+  .lp-soon-stamp {
+    top: 10px;
+    right: 10px;
+    font-size: 0.58rem;
+    padding: 3px 6px 2px;
+  }
+
+  /* Page 6: 2x2 seals grid + clean FAQ tap targets */
+  .lp-faq-paper {
+    padding: 20px 16px;
+    transform: none;
+  }
+
+  .lp-faq-grid {
+    gap: 18px;
+  }
+
+  .lp-seals {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 12px;
+  }
+
+  .lp-seal {
+    padding: 12px 8px;
+    transform: rotate(-0.5deg);
+  }
+
+  .lp-seal:nth-child(even) {
+    transform: rotate(0.5deg);
+  }
+
+  .lp-faq-item summary {
+    min-height: 48px;
+    padding: 13px 14px;
+    font-size: 0.88rem;
+  }
+
+  .lp-faq-item p {
+    padding: 0 14px 14px;
+    font-size: 0.82rem;
+  }
+
+  /* Page 7 + Footer */
+  .lp-torn.lp-closing {
+    padding: 34px 22px 36px;
+  }
+
+  .lp-closing-seal {
+    width: 68px;
+    height: 68px;
+  }
+
+  .lp-closing-actions {
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 18px;
+  }
+
+  .lp-closing-actions .lp-btn {
+    width: 100%;
+    transform: none;
+  }
+
+  .lp-footer {
+    width: calc(100% - 28px);
+    margin: 16px auto 22px;
+    padding: 16px;
+    gap: 10px;
+    font-size: 0.76rem;
+    line-height: 1.5;
+  }
+
+  .lp-footer a {
+    display: inline-block;
+    padding: 4px 0;
+  }
 }

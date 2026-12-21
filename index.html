@@ -254,6 +254,31 @@ body{background:url('chooser-bg.webp') center top/100% max(56.25vw,100vh) no-rep
 /* FluxLines layer: fixed full-viewport, above the paper bg (body) and below all content (#top); clicks pass through */
 #flux-bg{position:fixed;inset:0;z-index:0;pointer-events:none}
 #top{position:relative;z-index:1}
+
+/* Mobile-only landing upgrades (desktop >768px untouched) */
+@media(max-width:768px){
+  html{scroll-padding-top:16px}
+  body{background-size:auto min(108vh,920px);background-position:center top}
+  .wrap{width:calc(100% - 28px)}
+  .nav{height:66px;padding:12px 0 8px}
+  .brand{font-size:28px;letter-spacing:-1px;gap:8px}
+  .brand img.brand-logo{width:36px;height:36px}
+  .mobile{width:44px;height:44px;font-size:20px}
+  nav.open{width:min(320px,calc(100vw - 28px));box-shadow:5px 5px 0 var(--red)}
+  nav.open a{min-height:48px;display:flex;align-items:center;padding:12px 18px;font-size:16px}
+  .hero-grid{padding:14px 0 24px;gap:14px}
+  .hero-sheet{padding:24px 22px 26px;transform:rotate(-.25deg)}
+  .hero-title{font-size:clamp(28px,8.6vw,44px);line-height:1.08;letter-spacing:-.025em}
+  .hero-lede{margin-top:14px;font-size:clamp(16px,4.2vw,19px);line-height:1.45}
+  .hero-below{margin-top:16px;width:100%}
+  .hero-below .actions{width:100%;margin-top:0}
+  .hero-below .actions .btn{width:100%;min-height:52px;height:auto;padding:12px 18px;font-size:16px}
+  .thumb{max-width:min(80%,320px);margin:4px auto 0;transform:none}
+}
+@media(max-width:420px){
+  .hero-sheet{padding:22px 18px 24px}
+  .hero-lede .mark{white-space:normal}
+}
 </style>
 </head>
 <body>
