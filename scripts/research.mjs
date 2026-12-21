@@ -41,15 +41,17 @@ const MAX_DIGEST_CHARS = 9000;
 function buildPool() {
   const p = [];
   const add = (provider, model, base, key) => { if (key) p.push({ provider, model, base, key }); };
-  add('TokenHarbor', 'deepseek-v4.1-flash:free', 'https://tokenharbor.ai/v1', ENV.TOKENHARBOR_API_KEY);
-  add('TokenHarbor', 'mimo-v2.6-flash:free', 'https://tokenharbor.ai/v1', ENV.TOKENHARBOR_API_KEY);
-  add('TokenHarbor', 'deepseek-v4-flash:free', 'https://tokenharbor.ai/v1', ENV.TOKENHARBOR_API_KEY);
-  add('TokenHarbor', 'mimo-v2.5:free', 'https://tokenharbor.ai/v1', ENV.TOKENHARBOR_API_KEY);
-  add('TokenRouter', 'deepseek/deepseek-v4.1-flash-1214-free', 'https://api.tokenrouter.com/v1', ENV.TOKENROUTER_API_KEY);
-  add('Groq', 'qwen/qwen3.8-27b', 'https://api.groq.com/openai/v1', ENV.GROQ_API_KEY);
-  add('Groq', 'allam-2-7b', 'https://api.groq.com/openai/v1', ENV.GROQ_API_KEY);
   add('Gemini', 'gemini-flash-lite-latest', 'https://generativelanguage.googleapis.com/v1beta/openai', ENV.GEMINI_API_KEY);
   add('Nvidia', 'qwen/qwen4-35b-a3b', 'https://integrate.api.nvidia.com/v1', ENV.NVIDIA_API_KEY);
+  add('Nvidia', 'qwen/qwen4-35b-a3b', 'https://integrate.api.nvidia.com/v1', ENV.NVIDIA_API_KEY_2);
+  add('OpenRouter', 'openrouter/free', 'https://openrouter.ai/api/v1', ENV.OPENROUTER_API_KEY);
+  add('TokenHarbor', 'deepseek-v4.1-flash:free', 'https://tokenharbor.ai/v1', ENV.TOKENHARBOR_API_KEY);
+  add('TokenHarbor', 'mimo-v2.6-flash:free', 'https://tokenharbor.ai/v1', ENV.TOKENHARBOR_API_KEY);
+  add('Groq', 'allam-2-7b', 'https://api.groq.com/openai/v1', ENV.GROQ_API_KEY);
+  add('TokenHarbor', 'deepseek-v4-flash:free', 'https://tokenharbor.ai/v1', ENV.TOKENHARBOR_API_KEY);
+  add('TokenHarbor', 'mimo-v2.5:free', 'https://tokenharbor.ai/v1', ENV.TOKENHARBOR_API_KEY);
+  add('Groq', 'qwen/qwen3.8-27b', 'https://api.groq.com/openai/v1', ENV.GROQ_API_KEY);
+  add('TokenRouter', 'deepseek/deepseek-v4.1-flash-1214-free', 'https://api.tokenrouter.com/v1', ENV.TOKENROUTER_API_KEY);
   return p;
 }
 export function providerSummary() {
@@ -100,7 +102,7 @@ async function callOne(pick, messages, opts = {}) {
 async function callWithFallback(pool, startIndex, messages, opts = {}) {
   const order = [];
   for (let i = 0; i < pool.length; i++) order.push((startIndex + i) % pool.length);
-  for (const idx of order.slice(0, Math.min(4, order.length))) {
+  for (const idx of order.slice(0, Math.min(8, order.length))) {
     const pick = pool[idx];
     if (!pick) continue;
     const res = await callOne(pick, messages, opts);

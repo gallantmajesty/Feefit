@@ -276,8 +276,12 @@
     scheduleFile();
   }
 
+  var activeWatchdog = null;
+
   function resetDesk() {
     clearTimeout(holdTimer);
+    clearTimeout(activeWatchdog);
+    activeWatchdog = null;
     clearInterval(mcqTimer);
     mcqActive = false;
     stopClock();
@@ -377,15 +381,18 @@
 
     var currentState = null;
     var hardCapHit = false;
+    var inSynthesize = false;
     var watchdog = setTimeout(function () {
-      if (streamDone) return;
+      if (streamDone || inSynthesize) return;
       hardCapHit = true;
       setStatus('5-minute limit reached — wrapping up final Top 5 result now...', false);
       if (ctrl) { try { ctrl.abort(); } catch (e) {} }
     }, 285000);
+    activeWatchdog = watchdog;
 
     function finishWithSynthesize(stateObj) {
       if (!stateObj || streamDone) return Promise.resolve();
+      inSynthesize = true;
       // Fresh controller so an aborted sweep never cancels final synthesis
       ctrl = new AbortController();
       signal = ctrl.signal;
