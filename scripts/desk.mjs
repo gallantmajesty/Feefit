@@ -53,17 +53,16 @@ export function submitDeskAnswer(sessionId, qId, answer) {
 function buildFastPool() {
   const p = [];
   const add = (provider, model, base, key) => { if (key) p.push({ provider, model, base, key }); };
-  add('Gemini', 'gemini-flash-lite-latest', 'https://generativelanguage.googleapis.com/v1beta/openai', ENV.GEMINI_API_KEY);
-  add('Nvidia', 'qwen/qwen4-35b-a3b', 'https://integrate.api.nvidia.com/v1', ENV.NVIDIA_API_KEY);
-  add('Nvidia', 'qwen/qwen4-35b-a3b', 'https://integrate.api.nvidia.com/v1', ENV.NVIDIA_API_KEY_2);
-  add('OpenRouter', 'openrouter/free', 'https://openrouter.ai/api/v1', ENV.OPENROUTER_API_KEY);
-  add('TokenHarbor', 'deepseek-v4.1-flash:free', 'https://tokenharbor.ai/v1', ENV.TOKENHARBOR_API_KEY);
-  add('TokenHarbor', 'mimo-v2.6-flash:free', 'https://tokenharbor.ai/v1', ENV.TOKENHARBOR_API_KEY);
-  add('Groq', 'allam-2-7b', 'https://api.groq.com/openai/v1', ENV.GROQ_API_KEY);
+  // Fastest verified HTTP 200 providers first (keeps Vercel discover/synthesize well under 60s)
   add('Groq', 'qwen/qwen3.8-27b', 'https://api.groq.com/openai/v1', ENV.GROQ_API_KEY);
+  add('Gemini', 'gemini-flash-lite-latest', 'https://generativelanguage.googleapis.com/v1beta/openai', ENV.GEMINI_API_KEY);
+  add('TokenHarbor', 'deepseek-v4.1-flash:free', 'https://tokenharbor.ai/v1', ENV.TOKENHARBOR_API_KEY);
+  add('Groq', 'allam-2-7b', 'https://api.groq.com/openai/v1', ENV.GROQ_API_KEY);
+  add('TokenHarbor', 'mimo-v2.6-flash:free', 'https://tokenharbor.ai/v1', ENV.TOKENHARBOR_API_KEY);
+  add('Nvidia', 'qwen/qwen4-35b-a3b', 'https://integrate.api.nvidia.com/v1', ENV.NVIDIA_API_KEY);
+  add('OpenRouter', 'openrouter/free', 'https://openrouter.ai/api/v1', ENV.OPENROUTER_API_KEY);
   add('TokenRouter', 'deepseek/deepseek-v4.1-flash-1214-free', 'https://api.tokenrouter.com/v1', ENV.TOKENROUTER_API_KEY);
-  add('Mistral', 'mistral-small-latest', 'https://api.mistral.ai/v1', ENV.MISTRAL_API_KEY);
-  add('DeepSeek', 'deepseek-chat', 'https://api.deepseek.com/v1', ENV.DEEPSEEK_API_KEY);
+  add('Nvidia', 'qwen/qwen4-35b-a3b', 'https://integrate.api.nvidia.com/v1', ENV.NVIDIA_API_KEY_2);
   return p;
 }
 
@@ -202,13 +201,13 @@ function nominatimSearch(url) {
 // Filtered local name lookup (<= 10 km) via Nominatim. This runs in parallel
 // with web discovery and is the guaranteed centre source when search engines
 // are blocked or return junk.
-async function nominatimCentres(coords) {
+async function nominatimCentres(coords, maxTerms = 5) {
   const seen = new Set();
   const out = [];
   const dLat = 0.11;
   const dLon = 0.11 / Math.max(Math.cos((coords.lat * Math.PI) / 180), 0.2);
   const viewbox = `${coords.lon - dLon},${coords.lat + dLat},${coords.lon + dLon},${coords.lat - dLat}`;
-  for (const term of ['coaching', 'tuition', 'academy', 'classes', 'tutorials']) {
+  for (const term of ['coaching', 'tuition', 'academy', 'classes', 'tutorials'].slice(0, maxTerms)) {
     const url = 'https://nominatim.openstreetmap.org/search?q=' + encodeURIComponent(term)
       + '&format=jsonv2&limit=30&bounded=1&viewbox=' + encodeURIComponent(viewbox) + '&addressdetails=1';
     const hits = await nominatimSearch(url);
@@ -347,6 +346,7 @@ async function geocodeNamedCentres(cands, { cityShort, coords, existingNames = [
 // extract centre names, then look each name up on the map for coordinates.
 async function discoverCentresOnWeb({ placeName, cityShort, classExam, subjects, extraQueries = [], coords, pool, deadline }) {
   const late = () => Date.now() > deadline;
+  const serverless = !!process.env.VERCEL;
   const queries = [
     ...extraQueries.slice(0, 3),
     `best coaching classes ${placeName} for ${classExam}`,
@@ -354,7 +354,7 @@ async function discoverCentresOnWeb({ placeName, cityShort, classExam, subjects,
     `coaching classes near ${placeName} fees reviews`,
     `${cityShort} ${classExam} tuition classes justdial urbanpro sulekha`,
     `local tuition study circle ${placeName} ${subjects}`,
-  ].filter((v, i, arr) => v && arr.indexOf(v) === i).slice(0, 6);
+  ].filter((v, i, arr) => v && arr.indexOf(v) === i).slice(0, serverless ? 4 : 6);
   const found = [];
   const seen = new Set();
   const searchBatches = await Promise.all(queries.map((q) => searchWeb(q)));
@@ -362,23 +362,23 @@ async function discoverCentresOnWeb({ placeName, cityShort, classExam, subjects,
   const ranked = found.slice().sort((a, b) => {
     const score = (x) => (/justdial|urbanpro|sulekha|edustoke|shiksha|careers360|collegedunia|coaching|tuition|list|top|best|review/i.test(x.title + ' ' + x.host) ? 1 : 0) + (/justdial|urbanpro|sulekha|edustoke|shiksha/i.test(x.host) ? 1 : 0);
     return score(b) - score(a);
-  }).slice(0, 20);
+  }).slice(0, serverless ? 12 : 20);
   if (late()) return { list: [], pagesRead: 0, pages: [] };
   const pages = [];
-  const chunk = ranked.slice(0, 12);
-  const read = await Promise.all(chunk.map((r) => readPage(r.url)));
+  const chunk = ranked.slice(0, serverless ? 8 : 12);
+  const read = await Promise.all(chunk.map((r) => readPage(r.url, serverless ? 4000 : 5500)));
   read.forEach((p, k) => { if (p.ok && p.chars > 80) pages.push({ ...p, title: p.title || chunk[k].title, centreName: '' }); });
   if (!pages.length || !pool.length || late()) return { list: [], pagesRead: pages.length, pages };
 
-  const digest = pages.slice(0, 12).map((p) => `--- ${p.title} (${p.host})\n${trunc(String(p.text || '').replace(/\s+/g, ' '), 2400)}`).join('\n');
-  const res = await callWithFallback(pool, 1, [
+  const digest = pages.slice(0, serverless ? 8 : 12).map((p) => `--- ${p.title} (${p.host})\n${trunc(String(p.text || '').replace(/\s+/g, ' '), 2400)}`).join('\n');
+  const res = await callWithFallback(pool, 0, [
     { role: 'system', content: 'You are a research subagent for FeeFit. From the provided page text ONLY, list EVERY specific coaching/tuition institute or teacher batch mentioned for the student\'s city (both big brands and small local classes). Return strict JSON only: {"centres":[{"name":"exact name as written","area":"locality if stated, else empty"}]}. Maximum 30. Never invent a name that is not in the text. Skip generic words like "coaching classes".' },
     { role: 'user', content: `Student: ${classExam}, ${subjects}, near ${placeName} (${cityShort}).\nPages:\n${digest}` },
-  ], { maxTokens: 1100, temperature: 0.2, timeoutMs: Math.max(5000, Math.min(35000, deadline - Date.now())) });
+  ], { maxTokens: 1100, temperature: 0.2, timeoutMs: Math.max(4000, Math.min(serverless ? 7500 : 25000, deadline - Date.now())) });
   const parsed = res.ok ? parseJsonLoose(res.text) : null;
   const cands = (parsed && Array.isArray(parsed.centres)) ? parsed.centres.slice(0, 30) : [];
-  const geoDeadline = Math.min(Date.now() + 18000, deadline);
-  const out = await geocodeNamedCentres(cands, { cityShort, coords, deadline: geoDeadline, limit: 18 });
+  const geoDeadline = Math.min(Date.now() + (serverless ? 4500 : 18000), deadline);
+  const out = await geocodeNamedCentres(cands, { cityShort, coords, deadline: geoDeadline, limit: serverless ? 5 : 18 });
   out.sort((a, b) => a.distanceKm - b.distanceKm);
   return { list: out, pagesRead: pages.length, pages };
 }
@@ -399,9 +399,10 @@ async function aiDiscoveryCentres({ placeName, cityShort, classExam, subjects, n
     },
   ];
   const calls = [];
-  for (let i = 0; i < Math.min(4, Math.max(2, pool.length)); i++) {
+  const count = process.env.VERCEL ? Math.min(2, pool.length) : Math.min(4, Math.max(2, pool.length));
+  for (let i = 0; i < count; i++) {
     const t = tasks[i % tasks.length];
-    const startIdx = (i + 1) % pool.length;
+    const startIdx = i % pool.length;
     calls.push(callWithFallback(pool, startIdx, [
       { role: 'system', content: t.sys }, { role: 'user', content: t.user },
     ], { maxTokens: 1600, temperature: 0.25, timeoutMs }).catch(() => null));
@@ -847,6 +848,7 @@ export async function runDeskResearch(input, emit, opts = {}) {
     if (cancelled()) return;
     progress(intuition.gutThought);
 
+    const discoverBudgetEnd = t0 + (isServerless ? 28000 : 50000);
     const earlyPages = [];
     const [climate, terrain, aqi, wiki, centresRaw, transitRaw] = await Promise.all([
       fetchClimate(coords),
@@ -855,14 +857,14 @@ export async function runDeskResearch(input, emit, opts = {}) {
       fetchCityWiki(cityAscii !== placeAscii ? `${cityAscii}, ${placeAscii}` : cityAscii),
       (async () => {
         if (!coords) return { list: [], src: 'none' };
-        const aiPromise = aiDiscoveryCentres({ placeName: placeAscii, cityShort: cityAscii, classExam, subjects, notes, coords, pool, timeoutMs: isServerless ? 13000 : 20000 })
+        const aiPromise = aiDiscoveryCentres({ placeName: placeAscii, cityShort: cityAscii, classExam, subjects, notes, coords, pool, timeoutMs: isServerless ? 10000 : 20000 })
           .catch(() => []);
         const webPromise = (async () => {
           try {
             const web = await discoverCentresOnWeb({
               placeName: placeAscii, cityShort: cityAscii, classExam, subjects,
               extraQueries: intuition.customQueries,
-              coords, pool, deadline: Date.now() + (isServerless ? 11000 : 15000),
+              coords, pool, deadline: Math.min(Date.now() + (isServerless ? 11000 : 15000), discoverBudgetEnd),
             });
             if (Array.isArray(web.pages)) earlyPages.push(...web.pages);
             return web.list || [];
@@ -876,8 +878,8 @@ export async function runDeskResearch(input, emit, opts = {}) {
         if (cancelled()) return { list: [], src: 'none' };
 
         let combined = mergeCentres([osmList, webList, geoList, aiList, demoList]);
-        if (combined.length < 10) {
-          const nomList = await nominatimCentres(coords).catch(() => []);
+        if (combined.length < (isServerless ? 5 : 10) && Date.now() < discoverBudgetEnd - 2000) {
+          const nomList = await nominatimCentres(coords, isServerless ? 2 : 5).catch(() => []);
           combined = mergeCentres([combined, nomList]);
         }
 
@@ -1181,7 +1183,7 @@ export async function runDeskResearch(input, emit, opts = {}) {
     }
 
     // Secondary discovery from newly read general pages (if time remains in this round)
-    if (pool.length && state.pagesRead.length && !cancelled() && (!isServerless || Date.now() < roundStart + 32000)) {
+    if (pool.length && state.pagesRead.length && !cancelled() && (!isServerless || Date.now() < roundStart + 28000)) {
       const generalDigest = state.pagesRead
         .filter((p) => !p.centreName)
         .slice(-12)
@@ -1220,7 +1222,7 @@ export async function runDeskResearch(input, emit, opts = {}) {
       state.queryCursor >= state.queryObjs.length &&
       !state.candidateUrls.some((c) => !c.done) &&
       (state.expansionWaves || 0) < 3 &&
-      (!isServerless || Date.now() < roundStart + 40000) &&
+      (!isServerless || Date.now() < roundStart + 34000) &&
       !cancelled()
     ) {
       state.expansionWaves = (state.expansionWaves || 0) + 1;

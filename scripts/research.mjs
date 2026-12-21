@@ -41,17 +41,18 @@ const MAX_DIGEST_CHARS = 9000;
 function buildPool() {
   const p = [];
   const add = (provider, model, base, key) => { if (key) p.push({ provider, model, base, key }); };
+  // Fastest verified HTTP 200 providers first (prevents Vercel 60s timeouts)
+  add('Groq', 'qwen/qwen3.8-27b', 'https://api.groq.com/openai/v1', ENV.GROQ_API_KEY);
   add('Gemini', 'gemini-flash-lite-latest', 'https://generativelanguage.googleapis.com/v1beta/openai', ENV.GEMINI_API_KEY);
-  add('Nvidia', 'qwen/qwen4-35b-a3b', 'https://integrate.api.nvidia.com/v1', ENV.NVIDIA_API_KEY);
-  add('Nvidia', 'qwen/qwen4-35b-a3b', 'https://integrate.api.nvidia.com/v1', ENV.NVIDIA_API_KEY_2);
-  add('OpenRouter', 'openrouter/free', 'https://openrouter.ai/api/v1', ENV.OPENROUTER_API_KEY);
   add('TokenHarbor', 'deepseek-v4.1-flash:free', 'https://tokenharbor.ai/v1', ENV.TOKENHARBOR_API_KEY);
-  add('TokenHarbor', 'mimo-v2.6-flash:free', 'https://tokenharbor.ai/v1', ENV.TOKENHARBOR_API_KEY);
   add('Groq', 'allam-2-7b', 'https://api.groq.com/openai/v1', ENV.GROQ_API_KEY);
+  add('TokenHarbor', 'mimo-v2.6-flash:free', 'https://tokenharbor.ai/v1', ENV.TOKENHARBOR_API_KEY);
   add('TokenHarbor', 'deepseek-v4-flash:free', 'https://tokenharbor.ai/v1', ENV.TOKENHARBOR_API_KEY);
   add('TokenHarbor', 'mimo-v2.5:free', 'https://tokenharbor.ai/v1', ENV.TOKENHARBOR_API_KEY);
-  add('Groq', 'qwen/qwen3.8-27b', 'https://api.groq.com/openai/v1', ENV.GROQ_API_KEY);
+  add('Nvidia', 'qwen/qwen4-35b-a3b', 'https://integrate.api.nvidia.com/v1', ENV.NVIDIA_API_KEY);
+  add('OpenRouter', 'openrouter/free', 'https://openrouter.ai/api/v1', ENV.OPENROUTER_API_KEY);
   add('TokenRouter', 'deepseek/deepseek-v4.1-flash-1214-free', 'https://api.tokenrouter.com/v1', ENV.TOKENROUTER_API_KEY);
+  add('Nvidia', 'qwen/qwen4-35b-a3b', 'https://integrate.api.nvidia.com/v1', ENV.NVIDIA_API_KEY_2);
   return p;
 }
 export function providerSummary() {
@@ -64,10 +65,17 @@ export function providerSummary() {
   };
 }
 
+// Per-provider transient failure cooldown so dead/rate-limited slots don't stall every call
+const slotCooldownUntil = new Map();
+function slotKey(pick) { return `${pick.provider}|${pick.model}|${String(pick.key || '').slice(-6)}`; }
+
 async function callOne(pick, messages, opts = {}) {
   const t0 = Date.now();
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs || 45000);
+  const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs || 25000);
+  const reqTokens = pick.provider === 'Nvidia'
+    ? Math.max(opts.maxTokens || 650, 1000)
+    : (opts.maxTokens || 650);
   try {
     const r = await fetch(pick.base.replace(/\/+$/, '') + '/chat/completions', {
       method: 'POST',
@@ -75,7 +83,7 @@ async function callOne(pick, messages, opts = {}) {
       body: JSON.stringify({
         model: pick.model,
         messages,
-        max_tokens: opts.maxTokens || 650,
+        max_tokens: reqTokens,
         temperature: typeof opts.temperature === 'number' ? opts.temperature : 0.2,
       }),
       signal: ctrl.signal,
@@ -85,14 +93,28 @@ async function callOne(pick, messages, opts = {}) {
     try { j = JSON.parse(raw); } catch { /* not json */ }
     if (!r.ok) {
       const msg = (j && j.error && (j.error.message || j.error)) || raw.slice(0, 100);
-      return { ok: false, ms: Date.now() - t0, error: 'HTTP ' + r.status + ' ' + String(msg).slice(0, 90) };
+      if (r.status === 401 || r.status === 402 || r.status === 404) {
+        slotCooldownUntil.set(slotKey(pick), Date.now() + 600000);
+      } else if (r.status === 429) {
+        slotCooldownUntil.set(slotKey(pick), Date.now() + 120000);
+      }
+      return { ok: false, status: r.status, ms: Date.now() - t0, error: 'HTTP ' + r.status + ' ' + String(msg).slice(0, 90) };
     }
-    let text = j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
+    const msgObj = j && j.choices && j.choices[0] && j.choices[0].message;
+    let text = msgObj && msgObj.content;
     if (Array.isArray(text)) text = text.map((x) => x.text || '').join('');
     text = String(text || '').trim();
-    if (!text) return { ok: false, ms: Date.now() - t0, error: 'empty reply' };
+    if (!text && msgObj && msgObj.reasoning_content) {
+      const recovered = parseJsonLoose(msgObj.reasoning_content);
+      if (recovered) text = JSON.stringify(recovered);
+    }
+    if (!text) {
+      slotCooldownUntil.set(slotKey(pick), Date.now() + 25000);
+      return { ok: false, ms: Date.now() - t0, error: 'empty reply' };
+    }
     return { ok: true, text, ms: Date.now() - t0, provider: pick.provider, model: pick.model };
   } catch (e) {
+    slotCooldownUntil.set(slotKey(pick), Date.now() + 20000);
     return { ok: false, ms: Date.now() - t0, error: e && e.name === 'AbortError' ? 'timeout' : String(e && e.message || e) };
   } finally {
     clearTimeout(timer);
@@ -100,12 +122,16 @@ async function callOne(pick, messages, opts = {}) {
 }
 
 async function callWithFallback(pool, startIndex, messages, opts = {}) {
+  const now = Date.now();
   const order = [];
   for (let i = 0; i < pool.length; i++) order.push((startIndex + i) % pool.length);
-  for (const idx of order.slice(0, Math.min(8, order.length))) {
+  const fresh = order.filter((idx) => (slotCooldownUntil.get(slotKey(pool[idx])) || 0) <= now);
+  const candidates = (fresh.length ? fresh : order).slice(0, Math.min(6, order.length));
+  const perCallTimeout = Math.min(opts.timeoutMs || 15000, process.env.VERCEL ? 9000 : 20000);
+  for (const idx of candidates) {
     const pick = pool[idx];
     if (!pick) continue;
-    const res = await callOne(pick, messages, opts);
+    const res = await callOne(pick, messages, { ...opts, timeoutMs: perCallTimeout });
     if (res.ok) return { ...res, idx };
   }
   return { ok: false, ms: 0, error: 'all models failed' };
