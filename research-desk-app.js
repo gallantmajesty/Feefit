@@ -534,19 +534,27 @@
         '</tbody></table></div>'
       : '<p class="rs-meta">No mapped centres found in this area.</p>';
 
-    // Expandable ^/v short cards for Top 5
-    var top5Acc = top5.map(function (c) {
+    // Expandable ^/v decision cards for Top 5 (#1 expanded by default!)
+    var top5Acc = top5.map(function (c, idx) {
       var links = (c.webLinks || []).map(function (l) {
         return '<div><a href="' + esc(l.url) + '" target="_blank" rel="noopener noreferrer">' + esc(l.title) + ' &#8599;</a></div>';
       }).join('');
-      return '<details class="rs-acc">' +
+      var prosHtml = (c.pros && c.pros.length)
+        ? '<div class="rs-chips">' + c.pros.map(function (p) { return '<span class="rs-chip is-pro">+ ' + esc(p) + '</span>'; }).join('') + '</div>'
+        : '';
+      var consHtml = (c.cons && c.cons.length)
+        ? '<div class="rs-chips">' + c.cons.map(function (p) { return '<span class="rs-chip is-con">! ' + esc(p) + '</span>'; }).join('') + '</div>'
+        : '';
+      var badge = c.badge ? '<span class="rs-badge">' + esc(c.badge) + '</span>' : '';
+      return '<details class="rs-acc"' + (idx === 0 ? ' open' : '') + '>' +
         '<summary>' +
           '<span class="rs-acc-left"><span class="rs-acc-rank">#' + c.rank + '</span>' +
-          '<span>' + esc(c.name) + '</span>' +
+          '<span>' + esc(c.name) + '</span>' + badge +
           '<span class="rs-acc-meta">' + fmtKm(c.distanceKm) + ' &middot; Bus ~' + fmtINR(c.travel.bus) + '/mo &middot; Fit ' + c.fitScore + '/100</span></span>' +
           '<span class="rs-acc-chev" aria-hidden="true">&#9662;</span>' +
         '</summary>' +
         '<div class="rs-acc-body">' +
+          prosHtml + consHtml +
           '<dl class="rs-kv">' +
             '<dt>Best for</dt><dd>' + esc(c.why) + '</dd>' +
             '<dt>Getting there</dt><dd>' + esc(c.how) + '</dd>' +
@@ -561,10 +569,47 @@
       '</details>';
     }).join('');
 
-    // Why / How / When / Where short cards
-    var anglesHtml = angles.map(function (x) {
-      return '<div class="rs-stat"><b>' + esc(x.q) + '</b><span style="text-transform:none;font-size:.74rem;letter-spacing:0;color:#40362a;">' + esc(x.a) + '</span></div>';
-    }).join('');
+    // Why / How / When / Where short cards (now rendered in the dossier!)
+    var anglesHtml = angles.length
+      ? '<section class="rs-sec"><h3>AI Reasoning — Why / How / When / Where</h3><div class="rs-angles-grid">' +
+        angles.map(function (x) {
+          return '<div class="rs-angle-card"><b>' + esc(x.q) + '</b><p>' + esc(x.a) + '</p></div>';
+        }).join('') +
+        '</div></section>'
+      : '';
+
+    // AI Gut Verdict Hero Banner + Skeptic Caution
+    var top1 = top5[0] || null;
+    var bestModeTxt = top1
+      ? (top1.distanceKm <= 1.8 ? 'Walk (' + fmtKm(top1.distanceKm) + ', ₹0)' : 'Bus (~' + fmtINR(top1.travel.bus) + '/mo)')
+      : '—';
+    var verdictHtml = '<section class="rs-verdict-hero">' +
+      '<div class="rs-verdict-top">' +
+        '<span class="rs-verdict-stamp">AI GUT VERDICT</span>' +
+        (top1 ? '<span class="rs-verdict-pick">#1: ' + esc(top1.name) + ' &middot; ' + fmtKm(top1.distanceKm) + ' &middot; ' + esc(bestModeTxt) + '</span>' : '') +
+      '</div>' +
+      '<p class="rs-verdict-summary">' + esc(d.gutSummary || (top1 ? top1.why : 'Completed live area, weather, commute & coaching review checks.')) + '</p>' +
+      (d.skepticNote ? '<div class="rs-fact is-warn"><strong>Skeptic Check:</strong> ' + esc(d.skepticNote) + '</div>' : '') +
+    '</section>';
+
+    // Questions to ask before paying
+    var qs = Array.isArray(d.askQuestions) ? d.askQuestions : [];
+    var questionsHtml = qs.length
+      ? '<section class="rs-sec"><h3>Ask Before Paying A Rupee</h3><div class="rs-questions-box"><ol class="rs-q-list">' +
+        qs.map(function (q) { return '<li>' + esc(q) + '</li>'; }).join('') +
+        '</ol></div></section>'
+      : '';
+
+    // AI Thinking Trail (live gut notes captured during research)
+    var gutNotes = Array.isArray(d.gutNotes) ? d.gutNotes : [];
+    var gutTrailAcc = gutNotes.length
+      ? '<details class="rs-acc"><summary><span class="rs-acc-left"><span>AI Thinking Trail</span>' +
+        '<span class="rs-acc-meta">' + gutNotes.length + ' live observations</span></span>' +
+        '<span class="rs-acc-chev" aria-hidden="true">&#9662;</span></summary>' +
+        '<div class="rs-acc-body"><ul class="rs-list">' +
+        gutNotes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') +
+        '</ul></div></details>'
+      : '';
 
     // Collapsible sources (^/v)
     var pagesAcc = '<details class="rs-acc"><summary><span class="rs-acc-left"><span>Sources Checked</span>' +
@@ -579,19 +624,25 @@
 
     box.innerHTML =
       '<img class="rs-seal" src="stamp-logo.webp?v=2" alt="Verified FeeFit" width="92" height="92" draggable="false">' +
-      '<p class="rs-kicker">FeeFit Visual Research Sheet</p>' +
+      '<p class="rs-kicker">FeeFit Visual Research Dossier</p>' +
       '<h1 class="rs-title">' + esc(e.placeName || 'Your Area') + '</h1>' +
-      '<p class="rs-meta">' + esc(e.classExam || '') + ' · ' + esc(e.subjects || '') + (e.userAns1 ? ' · Priority: ' + esc(e.userAns1) : '') + ' · ' + fmtClock(d.elapsedMs || 0) + '</p>' +
+      '<p class="rs-meta">' + esc(e.classExam || '') + ' · ' + esc(e.subjects || '') + (e.notes ? ' · Note: ' + esc(trunc(e.notes, 70)) : '') + ' · ' + fmtClock(d.elapsedMs || 0) + '</p>' +
       '<div class="rs-rule"></div>' +
+
+      verdictHtml +
 
       '<div class="rs-grid-stats">' +
         '<div class="rs-stat"><b>' + fmtINR(e.budget || 0) + '</b><span>Budget / mo</span></div>' +
         '<div class="rs-stat"><b>~' + fmtINR(d.safeFeeRoom || 0) + '</b><span>Safe Fee Room</span></div>' +
         '<div class="rs-stat"><b>' + (d.centresTotal || 0) + '</b><span>Centres Found</span></div>' +
-        '<div class="rs-stat"><b>' + (d.climate ? d.climate.temp + '°C' : '—') + '</b><span>Climate Now</span></div>' +
+        '<div class="rs-stat"><b>' + (d.climate ? d.climate.temp + '°C' : '—') + '</b><span>Weather Now</span></div>' +
         '<div class="rs-stat"><b>' + (d.aqi ? 'AQI ' + d.aqi.aqi : '—') + '</b><span>' + esc(d.aqi ? d.aqi.band : 'Air') + '</span></div>' +
         '<div class="rs-stat"><b>' + (d.terrain ? d.terrain.centerM + 'm' : '—') + '</b><span>' + esc(d.terrain ? d.terrain.kind : 'Terrain') + '</span></div>' +
       '</div>' +
+
+      anglesHtml +
+
+      '<section class="rs-sec"><h3>Top 5 Ranked For You</h3>' + tableHtml + top5Acc + '</section>' +
 
       '<div class="rs-charts">' +
         '<div class="rs-chart-box"><h3 class="rs-chart-title">Budget &amp; Travel Alternatives (/mo)</h3>' + budgetChart + '</div>' +
@@ -599,7 +650,7 @@
       '</div>' +
 
       '<div class="rs-charts">' +
-        '<div class="rs-chart-box"><h3 class="rs-chart-title">5-Day Climate &amp; Rain Risk</h3>' + buildClimateSvg(d.climate && d.climate.days) + '</div>' +
+        '<div class="rs-chart-box"><h3 class="rs-chart-title">5-Day Weather &amp; Rain Risk</h3>' + buildClimateSvg(d.climate && d.climate.days) + '</div>' +
         '<div class="rs-chart-box"><h3 class="rs-chart-title">Nearest Transit</h3>' +
           ((d.stations || []).length
             ? '<ul class="rs-list">' + d.stations.slice(0, 4).map(function (s) { return '<li>' + esc(s.name) + ' (' + esc(s.kind) + ') — ' + fmtKm(s.distanceKm) + '</li>'; }).join('') + '</ul>'
@@ -608,10 +659,10 @@
       '</div>' +
 
       '<section class="rs-sec"><h3>Map — Top 5 vs Your Location</h3><div id="rs-map" class="rs-map"></div></section>' +
-      '<section class="rs-sec"><h3>Top 5 Compared</h3>' + tableHtml + top5Acc + '</section>' +
-      '<section class="rs-sec"><h3>More Details</h3>' + pagesAcc + '</section>' +
+      questionsHtml +
+      '<section class="rs-sec"><h3>Research Audit &amp; Sources</h3>' + gutTrailAcc + pagesAcc + '</section>' +
 
-      '<p class="rs-meta" style="opacity:.6;font-size:.66rem;">*Fit Index uses proximity, contacts, web evidence, rating mentions &amp; claims cues. Ratings/Fees marked * come directly from read public pages (unconfirmed) — never invented; confirm in writing before paying.</p>' +
+      '<p class="rs-meta" style="opacity:.65;font-size:.66rem;">*Fit Index uses proximity, contacts, web evidence, rating mentions &amp; claims cues. Ratings/Fees marked * come directly from read public pages (unconfirmed) — never invented; confirm in writing before paying.</p>' +
 
       '<div class="rs-actions">' +
         '<a class="rd-link-btn" href="#research">&larr; Back to Desk</a>' +

@@ -1040,6 +1040,7 @@ export async function runDeskResearch(input, emit, opts = {}) {
       seenUrl,
       hostCounts,
       pagesRead,
+      gutNotes: [intuition.gutThought],
       expansionWaves: 0,
       nextReportAt: Math.max(15, pagesRead.length + 15),
       interimCount: 0,
@@ -1094,6 +1095,8 @@ export async function runDeskResearch(input, emit, opts = {}) {
       } catch { /* keep fallback */ }
       progress(thought);
       state.interimCount = (state.interimCount || 0) + 1;
+      state.gutNotes = state.gutNotes || [];
+      state.gutNotes.push(CLEAN_USER_TEXT(thought) + ' — ' + trunc(CLEAN_USER_TEXT(summary), 160));
       emit({
         t: 'card', id: 'interim_' + state.interimCount, tag: 'AI GUT NOTE',
         title: `Patterns across ${n} pages`,
@@ -1360,32 +1363,60 @@ export async function runDeskResearch(input, emit, opts = {}) {
   let aiTop5Notes = [];
   let keyAngles = [];
   let subagentEvidence = null;
+  let gutSummary = '';
+  let skepticNote = '';
+  let askQuestions = [];
   if (pool.length && candidatesForAi.length) {
+    const parallelSub = [];
     if (pagesRead.length > 0) {
-      progress('Cross-examining pros, red flags, and real clues across all read pages...');
+      progress('Running Evidence Analyst & Skeptic AI in parallel across all read pages...');
       const evidenceDigest = candidatesForAi.slice(0, 18).map((c, i) => {
         const rel = pagesRead.filter((p) => p.centreName && sameCentreName(p.centreName, c.name)).slice(0, 3)
           .map((p) => `${p.host}: ${trunc(String(p.text || '').replace(/\s+/g, ' '), 300)}`).join(' | ');
         return `${i + 1}. ${c.name} | fees seen: ${c.feeMentions.join(',') || 'none'} | ratings seen: ${c.ratingMentions.join(',') || 'none'} | hype: ${c.hypeFlag} | pages: ${rel || 'none'}`;
       }).join('\n');
-      const subRes = await aiCall('subagent', [
-        { role: 'system', content: 'You are a research subagent for FeeFit. Extract ONLY evidence actually present in the provided text. Return strict JSON only: {"evidence":[{"name":"exact centre name","pros":["short evidence fact"],"cons":["short evidence fact"]}]}. Never invent fees, ratings or facts.' },
-        { role: 'user', content: `${baseBrief}\nExtract pros/cons evidence per centre from these read-page snippets:\n${evidenceDigest}` },
-      ], { maxTokens: 1100, temperature: 0.2, timeoutMs: isServerless ? 14000 : 25000 });
-      const subParsed = subRes.ok ? parseJsonLoose(subRes.text) : null;
-      if (subParsed && Array.isArray(subParsed.evidence)) subagentEvidence = subParsed.evidence;
+      parallelSub.push(
+        aiCall('subagent', [
+          { role: 'system', content: 'You are an Evidence Analyst for FeeFit. Extract ONLY facts/pros/cons actually present in the provided snippets. Return strict JSON only: {"evidence":[{"name":"exact centre name","pros":["short evidence fact"],"cons":["short evidence fact"]}]}. Never invent fees or ratings.' },
+          { role: 'user', content: `${baseBrief}\nExtract pros/cons evidence per centre from these read-page snippets:\n${evidenceDigest}` },
+        ], { maxTokens: 1100, temperature: 0.2, timeoutMs: isServerless ? 14000 : 25000 }).catch(() => null)
+      );
+      parallelSub.push(
+        aiCall('subagent', [
+          { role: 'system', content: 'You are the Skeptic / Devil\'s Advocate AI for FeeFit. Spot hidden traps (hidden GST/books, budget squeeze, commute strain in current weather/AQI, vague fee pages) and write 4 razor-sharp questions the student must ask before paying a rupee. Return strict JSON only: {"skepticNote":"1-2 crisp warning sentences grounded in the student\'s budget, commute & weather","questions":["Q1?","Q2?","Q3?","Q4?"]}. Never use the word "API".' },
+          { role: 'user', content: `${digest}` },
+        ], { maxTokens: 450, temperature: 0.3, timeoutMs: isServerless ? 12000 : 20000 }).catch(() => null)
+      );
     }
 
-    progress('Putting my final Top 5 shortlist together from everything I checked...');
+    if (parallelSub.length) {
+      const [subRes, skepRes] = await Promise.all(parallelSub);
+      const subParsed = subRes && subRes.ok ? parseJsonLoose(subRes.text) : null;
+      if (subParsed && Array.isArray(subParsed.evidence)) subagentEvidence = subParsed.evidence;
+      const skepParsed = skepRes && skepRes.ok ? parseJsonLoose(skepRes.text) : null;
+      if (skepParsed) {
+        if (skepParsed.skepticNote) skepticNote = CLEAN_USER_TEXT(skepParsed.skepticNote);
+        if (Array.isArray(skepParsed.questions)) askQuestions = skepParsed.questions.map((q) => CLEAN_USER_TEXT(q)).filter(Boolean).slice(0, 4);
+      }
+    }
+
+    progress('Synthesizing Lead AI gut verdict, pros/cons & Top 5 ranking...');
     const r = await aiCall('leader', [
       { role: 'system', content: rules + ' Return STRICT JSON only.' },
-      { role: 'user', content: `${digest}${subagentEvidence ? `\n\nSubagent evidence notes:\n${JSON.stringify(subagentEvidence).slice(0, 6000)}` : ''}\n\nCRITICAL EXAM CHECK: Only pick institutes that ACTUALLY teach ${classExam} (${subjects}). Reject any centre meant for a completely different exam (e.g., never pick MBA/CAT/CLAT/UPSC/GATE-only institutes for Class 10-12/JEE/NEET). Using your own judgment and gut grounded in the evidence above, CHOOSE and RANK the best 5 centres from the candidate list. Weigh: (1) exact match for ${classExam} (${subjects}) and the student's Anything-else notes, (2) genuine review signals + LOW marketing hype, (3) distance and monthly travel cost vs ${fmtINR(budget)} budget, (4) weather/air/terrain/transit ease. Never mention "API". Return JSON with this exact shape:\n{"gutSummary":"1 short warm mentor sentence explaining your ranking instinct","top5":[{"name":"exact centre name from candidate list","why":"1 crisp sentence why your gut & evidence pick it for this student","how":"1 crisp sentence best road/transit mode given weather & terrain","when":"1 crisp sentence best batch timing given weather/air/notes","where":"1 crisp sentence area/contact check","hype":"low/medium note grounded in data"}],"angles":[{"q":"Why ...","a":"short <=22 words"},{"q":"How ...","a":"..."},{"q":"When ...","a":"..."},{"q":"Where ...","a":"..."}]}` },
-    ], { maxTokens: 1500, temperature: 0.25, timeoutMs: isServerless ? 22000 : 45000 });
+      { role: 'user', content: `${digest}${subagentEvidence ? `\n\nSubagent evidence notes:\n${JSON.stringify(subagentEvidence).slice(0, 6000)}` : ''}${skepticNote ? `\n\nSkeptic AI warning: ${skepticNote}` : ''}\n\nCRITICAL EXAM CHECK: Only pick institutes that ACTUALLY teach ${classExam} (${subjects}). Reject any centre meant for a completely different exam (e.g., never pick MBA/CAT/CLAT/UPSC/GATE-only institutes for Class 10-12/JEE/NEET). Using your own judgment and gut grounded in the evidence above, CHOOSE and RANK the best 5 centres from the candidate list. Weigh: (1) exact match for ${classExam} (${subjects}) and the student's Anything-else notes, (2) genuine review signals + LOW marketing hype, (3) distance and monthly travel cost vs ${fmtINR(budget)} budget, (4) weather/air/terrain/transit ease. Never mention "API". Return JSON with this exact shape:\n{"gutSummary":"1-2 crisp mentor sentences explaining your ranking instinct and trade-offs","skepticNote":"1 crisp caution before paying any deposit","questions":["sharp question 1","question 2","question 3","question 4"],"top5":[{"name":"exact centre name from candidate list","badge":"2-word label like Best Fit or Closest Walk or Budget Pick","why":"1 crisp sentence why your gut & evidence pick it for this student","how":"1 crisp sentence best road/transit mode given weather & terrain","when":"1 crisp sentence best batch timing given weather/air/notes","where":"1 crisp sentence area/contact check","hype":"low/medium note grounded in data","pros":["short pro 1"],"cons":["short caution 1"]}],"angles":[{"q":"Why this Top 5?","a":"short <=24 words"},{"q":"How to commute?","a":"..."},{"q":"When to attend?","a":"..."},{"q":"Where to verify?","a":"..."}]}` },
+    ], { maxTokens: 1700, temperature: 0.25, timeoutMs: isServerless ? 22000 : 45000 });
     const parsed = r.ok ? parseJsonLoose(r.text) : null;
     if (parsed) {
       if (Array.isArray(parsed.top5)) aiTop5Notes = parsed.top5;
       if (Array.isArray(parsed.angles)) keyAngles = parsed.angles.slice(0, 4);
-      if (parsed.gutSummary) progress(CLEAN_USER_TEXT(parsed.gutSummary));
+      if (parsed.gutSummary) {
+        gutSummary = CLEAN_USER_TEXT(parsed.gutSummary);
+        progress(gutSummary);
+      }
+      if (!skepticNote && parsed.skepticNote) skepticNote = CLEAN_USER_TEXT(parsed.skepticNote);
+      if (!askQuestions.length && Array.isArray(parsed.questions)) {
+        askQuestions = parsed.questions.map((q) => CLEAN_USER_TEXT(q)).filter(Boolean).slice(0, 4);
+      }
     }
   }
 
@@ -1407,15 +1438,40 @@ export async function runDeskResearch(input, emit, opts = {}) {
     chosenTop5.push({ centre: c, note: {} });
   }
 
-  const top5 = chosenTop5.map(({ centre: c, note }, idx) => ({
-    rank: idx + 1,
-    ...c,
-    why: CLEAN_USER_TEXT(note.why) || `Fits ${classExam || 'your goal'} within ${fmtKm(c.distanceKm)} against your enquiry notes.`,
-    how: CLEAN_USER_TEXT(note.how) || (c.distanceKm <= 1.8 ? `Walkable (${fmtKm(c.distanceKm)}) or ~${fmtINR(c.travel.bus)}/mo bus.` : `Bus (~${fmtINR(c.travel.bus)}/mo) or shared auto (~${fmtINR(c.travel.sharedAuto)}/mo).`),
-    when: CLEAN_USER_TEXT(note.when) || (curW && curW.temperature_2m >= 31 ? 'Prefer early morning or evening batches to beat heat.' : 'Match batch timing directly to your note and traffic.'),
-    where: CLEAN_USER_TEXT(note.where) || (c.address || 'Verify exact branch floor & demo room before enrolling.'),
-    hypeNote: CLEAN_USER_TEXT(note.hype) || c.hypeFlag,
-  }));
+  const top5 = chosenTop5.map(({ centre: c, note }, idx) => {
+    const subMatch = Array.isArray(subagentEvidence)
+      ? subagentEvidence.find((e) => e?.name && sameCentreName(e.name, c.name))
+      : null;
+    const pros = [...new Set([...(Array.isArray(note.pros) ? note.pros : []), ...(Array.isArray(subMatch?.pros) ? subMatch.pros : [])])].map(CLEAN_USER_TEXT).filter(Boolean).slice(0, 3);
+    const cons = [...new Set([...(Array.isArray(note.cons) ? note.cons : []), ...(Array.isArray(subMatch?.cons) ? subMatch.cons : [])])].map(CLEAN_USER_TEXT).filter(Boolean).slice(0, 3);
+    return {
+      rank: idx + 1,
+      ...c,
+      badge: CLEAN_USER_TEXT(note.badge) || (idx === 0 ? 'Top Pick' : c.distanceKm <= 1.2 ? 'Closest Walk' : 'Option #' + (idx + 1)),
+      pros,
+      cons,
+      why: CLEAN_USER_TEXT(note.why) || `Fits ${classExam || 'your goal'} within ${fmtKm(c.distanceKm)} against your enquiry notes.`,
+      how: CLEAN_USER_TEXT(note.how) || (c.distanceKm <= 1.8 ? `Walkable (${fmtKm(c.distanceKm)}) or ~${fmtINR(c.travel.bus)}/mo bus.` : `Bus (~${fmtINR(c.travel.bus)}/mo) or shared auto (~${fmtINR(c.travel.sharedAuto)}/mo).`),
+      when: CLEAN_USER_TEXT(note.when) || (curW && curW.temperature_2m >= 31 ? 'Prefer early morning or evening batches to beat heat.' : 'Match batch timing directly to your note and traffic.'),
+      where: CLEAN_USER_TEXT(note.where) || (c.address || 'Verify exact branch floor & demo room before enrolling.'),
+      hypeNote: CLEAN_USER_TEXT(note.hype) || c.hypeFlag,
+    };
+  });
+
+  if (!gutSummary && top5.length) {
+    gutSummary = `With ${fmtINR(budget)}/mo near ${cityAscii}, ${top5[0].name} (${fmtKm(top5[0].distanceKm)}) balances commute cost and ${classExam || 'subject'} fit best — always get the all-in fee on paper first.`;
+  }
+  if (!skepticNote) {
+    skepticNote = `Watch out for hidden GST, module fees, or full-year lump-sum pressure that pushes total spend past your ${fmtINR(budget)}/mo cap.`;
+  }
+  if (!askQuestions.length) {
+    askQuestions = [
+      `Does the monthly fee include GST, study material, and test series?`,
+      `Can I attend 2 demo classes in the morning/evening batch before paying?`,
+      `What is the exact batch size and refund policy if I leave in 15 days?`,
+      `Will I get an official printed fee receipt with the centre name?`,
+    ];
+  }
 
   if (!keyAngles.length) {
     keyAngles = [
@@ -1449,6 +1505,10 @@ export async function runDeskResearch(input, emit, opts = {}) {
       busCount,
       travelRef: refTravel,
       safeFeeRoom,
+      gutSummary,
+      skepticNote,
+      askQuestions,
+      gutNotes: state.gutNotes || [],
       top5,
       keyAngles,
       pagesRead: pagesRead.map((p) => ({ title: p.title, url: p.url, host: p.host, feeMentions: p.feeMentions, ratingMentions: p.ratingMentions, hasHypeWords: p.hasHypeWords, centreName: p.centreName })),
