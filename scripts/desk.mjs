@@ -474,39 +474,15 @@ function normalizePlaceTypos(raw) {
 }
 
 async function ensureCoords(placeName, lat, lon, pool = []) {
-  if (Number.isFinite(lat) && Number.isFinite(lon) && (lat !== 0 || lon !== 0)) {
-    const city = String(placeName || '').split(',')[0].trim();
-    return { lat, lon, city };
-  }
   const clean = normalizePlaceTypos(placeName);
   const commaParts = clean.split(',').map((s) => s.trim()).filter(Boolean);
-  const words = clean.replace(/,/g, ' ').split(/\s+/).filter((w) => w.length >= 3);
-  const wordPairs = [];
-  for (let i = 0; i < words.length - 1; i++) wordPairs.push(words[i] + ' ' + words[i + 1]);
-  // Try full phrase, comma parts, trailing words (often city name like "kalyan"), then pairs.
-  const openMeteoTries = [...new Set([
-    clean,
-    ...commaParts,
-    ...words.slice().reverse(),
-    ...wordPairs.slice().reverse(),
-  ].filter((x) => x && x.length >= 3))];
-
-  let cityFallback = null;
-  for (const q of openMeteoTries) {
-    try {
-      const d = await fetchJson('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(q) + '&count=5&language=en&format=json', {}, 6000);
-      const hits = Array.isArray(d?.results) ? d.results : [];
-      const hit = hits.find((h) => h.country_code === 'IN') || hits[0];
-      if (hit) {
-        cityFallback = { lat: hit.latitude, lon: hit.longitude, city: hit.name || q };
-        // If the full phrase or first part matched directly, return immediately.
-        if (q === clean || q === commaParts[0]) return cityFallback;
-        break;
-      }
-    } catch { /* next try */ }
+  if (Number.isFinite(lat) && Number.isFinite(lon) && (lat !== 0 || lon !== 0)) {
+    const city = commaParts.length >= 2 ? commaParts[1] : commaParts[0];
+    return { lat, lon, city };
   }
 
-  // Try Nominatim for exact landmark / neighbourhood precision (e.g., "Lal Chowk Kalyan")
+  // 1. Try Nominatim FIRST on full address so multi-part localities ("Model Town, Ludhiana, Punjab")
+  //    or landmarks ("Lal Chowk, Kalyan") resolve to the right city, not a homonym elsewhere.
   for (const nq of [...new Set([clean + ', India', commaParts.join(', ')].filter(Boolean))].slice(0, 2)) {
     try {
       const hits = await nominatimSearch('https://nominatim.openstreetmap.org/search?q=' + encodeURIComponent(nq) + '&format=jsonv2&limit=1&countrycodes=in&addressdetails=1');
@@ -516,15 +492,37 @@ async function ensureCoords(placeName, lat, lon, pool = []) {
         return {
           lat: Number(hit.lat),
           lon: Number(hit.lon),
-          city: a.city || a.town || a.suburb || cityFallback?.city || commaParts[0] || clean,
+          city: a.city || a.town || commaParts[1] || a.suburb || commaParts[0] || clean,
         };
       }
     } catch { /* next */ }
   }
 
-  if (cityFallback) return cityFallback;
+  // 2. Try Open-Meteo prioritizing full phrase & city parts (commaParts.slice(1) & trailing words)
+  //    before generic locality names like "Model Town".
+  const words = clean.replace(/,/g, ' ').split(/\s+/).filter((w) => w.length >= 3);
+  const wordPairs = [];
+  for (let i = 0; i < words.length - 1; i++) wordPairs.push(words[i] + ' ' + words[i + 1]);
+  const openMeteoTries = [...new Set([
+    clean,
+    ...commaParts.slice(1),
+    ...words.slice().reverse(),
+    ...wordPairs.slice().reverse(),
+    commaParts[0],
+  ].filter((x) => x && x.length >= 3))];
 
-  // Last-resort AI location resolution if both geocoders returned nothing
+  for (const q of openMeteoTries) {
+    try {
+      const d = await fetchJson('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(q) + '&count=5&language=en&format=json', {}, 6000);
+      const hits = Array.isArray(d?.results) ? d.results : [];
+      const hit = hits.find((h) => h.country_code === 'IN') || hits[0];
+      if (hit) {
+        return { lat: hit.latitude, lon: hit.longitude, city: hit.name || commaParts[1] || q };
+      }
+    } catch { /* next try */ }
+  }
+
+  // 3. Last-resort AI location resolution if both geocoders returned nothing
   if (pool.length && clean.length >= 3) {
     try {
       const res = await callWithFallback(pool, 0, [
@@ -664,19 +662,21 @@ async function searchWeb(query) {
 }
 
 const SUBLINK_RE = /(fee|fees|course|batch|class|jee|neet|cet|board|cbse|icse|science|math|about|contact|brochure|program|faculty|result|admission|syllabus|branch|centre|center|timing|schedule|review)/i;
-const SPAM_JUNK_RE = /\b(ifsc|swift code|dragon|tango|casino|lottery|betting|horoscope|zodiac|recipe|bitcoin|crypto|lyrics|wallpaper|ringtone|pincode of.*branch)\b/i;
-const EDU_SIGNAL_RE = /\b(coach|tuition|class|classes|tutorial|academy|institute|study|faculty|batch|student|fee|fees|jee|neet|cet|board|cbse|icse|syllabus|course|admission|exam|test series|demo|scholarship|review|weather|rain|traffic|commute|metro|station|bus)\b/i;
+const AGGREGATOR_HOST_RE = /(collegedunia|shiksha|careers360|wikipedia|byjus|vedantu|toppr|embibe|brainly|doubtnut|quora|reddit|justdial|sulekha|urbanpro|indiamart|jagranjosh|ndtv|timesofindia|hindustantimes|geeksforgeeks|w3schools|tutorialspoint)/i;
+const SPAM_JUNK_RE = /\b(ifsc|swift code|dragon|tango|casino|lottery|betting|horoscope|zodiac|recipe|bitcoin|crypto|lyrics|wallpaper|ringtone|cruise tour|trekking|coding bootcamp|niser|iiser|b\.?tech admission|mba admission|iim )\b/i;
+const COACHING_SIGNAL_RE = /\b(coach|tuition|tuitions|tutorial|tutorials|coaching class|coaching centre|coaching center|coaching institute|study circle|study centre|fee structure|monthly fee|batch timing|demo class)\b/i;
 
 function isRelevantPage(page, cityAscii, classExam, subjects) {
   if (!page || !page.ok || page.chars < 80) return false;
   const hay = (page.title + ' ' + page.text).toLowerCase();
-  if (SPAM_JUNK_RE.test(page.title.toLowerCase()) && !EDU_SIGNAL_RE.test(hay)) return false;
-  if (SPAM_JUNK_RE.test(hay) && !/coach|tuition|academy|institute|jee|neet|cbse/i.test(hay)) return false;
-  if (EDU_SIGNAL_RE.test(hay)) return true;
   const cityLow = asciiPlace(cityAscii).toLowerCase();
-  if (cityLow.length >= 3 && hay.includes(cityLow)) return true;
-  const subjTokens = (classExam + ' ' + subjects).toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 4);
-  return subjTokens.some((w) => hay.includes(w));
+  const hasCity = cityLow.length >= 3 && hay.includes(cityLow);
+  const hasCoaching = COACHING_SIGNAL_RE.test(hay);
+  if (SPAM_JUNK_RE.test(hay) && !(hasCity && hasCoaching)) return false;
+  // Require EITHER the student's city OR explicit coaching/tuition context
+  if (hasCity && (hasCoaching || /\b(class|classes|academy|institute|jee|neet|cbse|fee|weather|rain|traffic|bus|station)\b/i.test(hay))) return true;
+  if (hasCoaching && /\b(fee|fees|jee|neet|cbse|class 11|class 12|class 10|tuition|review)\b/i.test(hay)) return true;
+  return false;
 }
 
 async function readPage(url) {
@@ -987,13 +987,16 @@ export async function runDeskResearch(input, emit, opts = {}) {
     });
 
     const seenUrl = [];
+    const hostCounts = {};
     const pagesRead = [];
     const candidateUrls = [];
     const addUrl = (url, title, centreName = '') => {
       if (!url || seenUrl.includes(url) || BLOCKED_HOST.test(url)) return;
       if (/\.(docx?|pptx?|xlsx?|zip|mp4|jpg|png|webp)(\?|$)/i.test(url)) return;
+      const h = hostOf(url);
+      if ((hostCounts[h] || 0) >= 5) return;
       seenUrl.push(url);
-      candidateUrls.push({ url, title: title || hostOf(url), centreName, done: false });
+      candidateUrls.push({ url, title: title || h, centreName, done: false });
     };
     centres.forEach((c) => {
       if (c.website && /^https?:\/\//.test(c.website)) addUrl(c.website, c.name + ' (official)', c.name);
@@ -1001,13 +1004,16 @@ export async function runDeskResearch(input, emit, opts = {}) {
     earlyPages.forEach((p) => {
       if (p.url && !seenUrl.includes(p.url) && isRelevantPage(p, cityAscii, classExam, subjects)) {
         seenUrl.push(p.url);
+        hostCounts[p.host] = (hostCounts[p.host] || 0) + 1;
         pagesRead.push({
           url: p.url, host: p.host, title: p.title,
           text: trunc(p.text, 1200), chars: p.chars,
           feeMentions: p.feeMentions || [], ratingMentions: p.ratingMentions || [],
           hasHypeWords: !!p.hasHypeWords, centreName: p.centreName || '',
         });
-        (p.subLinks || []).forEach((sl) => addUrl(sl.url, sl.title, p.centreName || ''));
+        if (!AGGREGATOR_HOST_RE.test(p.host)) {
+          (p.subLinks || []).slice(0, 3).forEach((sl) => addUrl(sl.url, sl.title, p.centreName || ''));
+        }
       }
     });
     stats.sitesRead = pagesRead.length;
@@ -1032,6 +1038,7 @@ export async function runDeskResearch(input, emit, opts = {}) {
       queryCursor: 0,
       candidateUrls,
       seenUrl,
+      hostCounts,
       pagesRead,
       nextReportAt: Math.max(12, pagesRead.length + 12),
       interimCount: 0,
@@ -1056,11 +1063,14 @@ export async function runDeskResearch(input, emit, opts = {}) {
   if (phase === 'sweep' || phase === 'all') {
     const cityAscii = state.cityAscii;
     const placeAscii = state.placeAscii;
+    const hostCounts = state.hostCounts || (state.hostCounts = {});
     const addUrl = (url, title, centreName = '') => {
       if (!url || state.seenUrl.includes(url) || BLOCKED_HOST.test(url)) return;
       if (/\.(docx?|pptx?|xlsx?|zip|mp4|jpg|png|webp)(\?|$)/i.test(url)) return;
+      const h = hostOf(url);
+      if ((hostCounts[h] || 0) >= 5) return;
       state.seenUrl.push(url);
-      state.candidateUrls.push({ url, title: title || hostOf(url), centreName, done: false });
+      state.candidateUrls.push({ url, title: title || h, centreName, done: false });
     };
 
     const emitInterimReport = async () => {
@@ -1108,6 +1118,8 @@ export async function runDeskResearch(input, emit, opts = {}) {
         const fetched = await Promise.all(batch.map((c) => readPage(c.url).then((p) => ({ ...p, centreName: c.centreName }))));
         fetched.forEach((p) => {
           if (state.pagesRead.length < MAX_READ_TARGET && isRelevantPage(p, cityAscii, classExam, subjects)) {
+            if ((hostCounts[p.host] || 0) >= 5) return;
+            hostCounts[p.host] = (hostCounts[p.host] || 0) + 1;
             state.pagesRead.push({
               url: p.url, host: p.host, title: p.title,
               text: trunc(p.text, 1200), chars: p.chars,
@@ -1115,7 +1127,9 @@ export async function runDeskResearch(input, emit, opts = {}) {
               hasHypeWords: !!p.hasHypeWords, centreName: p.centreName || '',
             });
             stats.sitesRead = state.pagesRead.length;
-            (p.subLinks || []).forEach((sl) => addUrl(sl.url, sl.title, p.centreName || ''));
+            if (!AGGREGATOR_HOST_RE.test(p.host)) {
+              (p.subLinks || []).slice(0, 3).forEach((sl) => addUrl(sl.url, sl.title, p.centreName || ''));
+            }
           }
         });
         if (state.pagesRead.length >= state.nextReportAt && !cancelled() && Date.now() < roundDeadline - 4000) {
