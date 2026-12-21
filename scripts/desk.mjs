@@ -928,7 +928,7 @@ export async function runDeskResearch(input, emit, opts = {}) {
   };
 
   const crawlStart = Date.now();
-  const crawlDeadline = isServerless ? Math.min(crawlStart + 14000, t0 + 36000) : crawlStart + 26000;
+  const crawlDeadline = isServerless ? Math.min(crawlStart + 10000, t0 + 28000) : crawlStart + 26000;
 
   const gutLines = [
     `Checking student reviews and fee pages around ${cityShort}...`,
@@ -954,7 +954,7 @@ export async function runDeskResearch(input, emit, opts = {}) {
   }
 
   // Secondary discovery sweep: catch any coaching centres mentioned inside general directory/review pages we just read!
-  if (pool.length && pagesRead.length && !cancelled() && (!isServerless || Date.now() < t0 + 38000)) {
+  if (pool.length && pagesRead.length && !cancelled() && (!isServerless || Date.now() < t0 + 30000)) {
     const generalDigest = pagesRead
       .filter((p) => !p.centreName)
       .slice(0, 10)
@@ -965,7 +965,7 @@ export async function runDeskResearch(input, emit, opts = {}) {
       const extraRes = await aiCall('subagent', [
         { role: 'system', content: 'Extract any specific coaching/tuition centre names in the provided text that fit the student. Return strict JSON only: {"centres":[{"name":"exact name","area":"locality if mentioned"}]}. Max 20. Never invent names.' },
         { role: 'user', content: `Student: ${classExam}, ${subjects}, near ${placeName} (${cityShort}).\nPages:\n${generalDigest}` },
-      ], { maxTokens: 700, temperature: 0.2, timeoutMs: 15000 }).catch(() => null);
+      ], { maxTokens: 700, temperature: 0.2, timeoutMs: isServerless ? 7000 : 15000 }).catch(() => null);
       const extraParsed = extraRes && extraRes.ok ? parseJsonLoose(extraRes.text) : null;
       const extraCands = Array.isArray(extraParsed?.centres) ? extraParsed.centres : [];
       if (extraCands.length) {
@@ -973,8 +973,8 @@ export async function runDeskResearch(input, emit, opts = {}) {
           cityShort,
           coords,
           existingNames: centres.map((c) => c.name),
-          deadline: Date.now() + 10000,
-          limit: 10,
+          deadline: Date.now() + (isServerless ? 5000 : 10000),
+          limit: isServerless ? 6 : 10,
         }).catch(() => []);
         if (extraGeo.length) {
           centres = mergeCentres([centres, extraGeo]);
@@ -1087,7 +1087,7 @@ export async function runDeskResearch(input, emit, opts = {}) {
   let keyAngles = [];
   let subagentEvidence = null;
   if (pool.length && candidatesForAi.length) {
-    if (pagesRead.length > 0) {
+    if (pagesRead.length > 0 && (!isServerless || Date.now() < t0 + 36000)) {
       progress('Extracting pros, red flags, and real clues from the pages we read...');
       const evidenceDigest = candidatesForAi.slice(0, 15).map((c, i) => {
         const rel = pagesRead.filter((p) => p.centreName && sameCentreName(p.centreName, c.name)).slice(0, 2)
@@ -1097,7 +1097,7 @@ export async function runDeskResearch(input, emit, opts = {}) {
       const subRes = await aiCall('subagent', [
         { role: 'system', content: 'You are a research subagent for FeeFit. Extract ONLY evidence actually present in the provided text. Return strict JSON only: {"evidence":[{"name":"exact centre name","pros":["short evidence fact"],"cons":["short evidence fact"]}]}. Never invent fees, ratings or facts.' },
         { role: 'user', content: `${baseBrief}\nExtract pros/cons evidence per centre from these read-page snippets:\n${evidenceDigest}` },
-      ], { maxTokens: 1000, temperature: 0.2, timeoutMs: isServerless ? Math.max(4000, Math.min(10000, t0 + 46000 - Date.now())) : 25000 });
+      ], { maxTokens: 1000, temperature: 0.2, timeoutMs: isServerless ? Math.max(4000, Math.min(8000, t0 + 42000 - Date.now())) : 25000 });
       const subParsed = subRes.ok ? parseJsonLoose(subRes.text) : null;
       if (subParsed && Array.isArray(subParsed.evidence)) subagentEvidence = subParsed.evidence;
     }
@@ -1106,7 +1106,7 @@ export async function runDeskResearch(input, emit, opts = {}) {
     const r = await aiCall('leader', [
       { role: 'system', content: rules + ' Return STRICT JSON only.' },
       { role: 'user', content: `${digest}${subagentEvidence ? `\n\nSubagent evidence notes:\n${JSON.stringify(subagentEvidence).slice(0, 6000)}` : ''}\n\nCRITICAL EXAM CHECK: Only pick institutes that ACTUALLY teach ${classExam} (${subjects}). Reject any centre meant for a completely different exam (e.g., never pick MBA/CAT/CLAT/UPSC/GATE-only institutes for Class 10-12/JEE/NEET). Using your own judgment and gut grounded in the evidence above, CHOOSE and RANK the best 5 centres from the candidate list. Weigh: (1) exact match for ${classExam} (${subjects}) and the student's Anything-else notes, (2) genuine review signals + LOW marketing hype, (3) distance and monthly travel cost vs ${fmtINR(budget)} budget, (4) weather/air/terrain/transit ease. Never mention "API". Return JSON with this exact shape:\n{"gutSummary":"1 short warm mentor sentence explaining your ranking instinct","top5":[{"name":"exact centre name from candidate list","why":"1 crisp sentence why your gut & evidence pick it for this student","how":"1 crisp sentence best road/transit mode given weather & terrain","when":"1 crisp sentence best batch timing given weather/air/notes","where":"1 crisp sentence area/contact check","hype":"low/medium note grounded in data"}],"angles":[{"q":"Why ...","a":"short <=22 words"},{"q":"How ...","a":"..."},{"q":"When ...","a":"..."},{"q":"Where ...","a":"..."}]}` },
-    ], { maxTokens: 1500, temperature: 0.25, timeoutMs: isServerless ? Math.max(5000, Math.min(16000, t0 + 56000 - Date.now())) : 45000 });
+    ], { maxTokens: 1500, temperature: 0.25, timeoutMs: isServerless ? Math.max(5000, Math.min(14000, t0 + 55000 - Date.now())) : 45000 });
     const parsed = r.ok ? parseJsonLoose(r.text) : null;
     if (parsed) {
       if (Array.isArray(parsed.top5)) aiTop5Notes = parsed.top5;
