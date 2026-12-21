@@ -376,16 +376,36 @@
     }
 
     var currentState = null;
+    var hardCapHit = false;
+    var watchdog = setTimeout(function () {
+      if (streamDone) return;
+      hardCapHit = true;
+      setStatus('5-minute limit reached — wrapping up final Top 5 result now...', false);
+      if (ctrl) { try { ctrl.abort(); } catch (e) {} }
+    }, 285000);
+
+    function finishWithSynthesize(stateObj) {
+      if (!stateObj || streamDone) return Promise.resolve();
+      // Fresh controller so an aborted sweep never cancels final synthesis
+      ctrl = new AbortController();
+      signal = ctrl.signal;
+      return streamPhase(Object.assign({}, enq, {
+        phase: 'synthesize',
+        state: stateObj,
+        startedAtMs: runStartedAt,
+      }));
+    }
+
     streamPhase(Object.assign({}, enq, { phase: 'discover', startedAtMs: runStartedAt }))
       .then(function (r) {
         if (!r || r.sawError || !r.state) throw new Error('discover failed');
         currentState = r.state;
         var round = 0;
         function nextSweep() {
-          if (signal.aborted) return Promise.resolve();
+          if (hardCapHit || signal.aborted) return Promise.resolve();
           var elapsed = Date.now() - runStartedAt;
           var pagesCount = (currentState.pagesRead && currentState.pagesRead.length) || 0;
-          if (round >= 6 || elapsed >= 195000 || pagesCount >= 300) {
+          if (round >= 6 || elapsed >= 255000 || pagesCount >= 300) {
             return Promise.resolve();
           }
           round++;
@@ -395,26 +415,26 @@
             startedAtMs: runStartedAt,
           })).then(function (sr) {
             if (sr && sr.state) currentState = sr.state;
-            if (sr && sr.doneSweeping) return Promise.resolve();
+            if (hardCapHit || (sr && sr.doneSweeping)) return Promise.resolve();
             return nextSweep();
           }).catch(function (err) {
-            if (err && err.name === 'AbortError') throw err;
-            // Keep gathered pages/centres and continue to synthesis if a sweep round hits a blip
+            if (err && err.name === 'AbortError' && !hardCapHit) throw err;
             return Promise.resolve();
           });
         }
         return nextSweep();
       })
       .then(function () {
-        if (signal.aborted || !currentState) return;
-        return streamPhase(Object.assign({}, enq, {
-          phase: 'synthesize',
-          state: currentState,
-          startedAtMs: runStartedAt,
-        }));
+        if (!currentState) return;
+        if (signal.aborted && !hardCapHit) return;
+        return finishWithSynthesize(currentState);
+      })
+      .then(function () {
+        clearTimeout(watchdog);
       })
       .catch(function (err) {
-        if (err && err.name === 'AbortError') return;
+        clearTimeout(watchdog);
+        if (err && err.name === 'AbortError' && !hardCapHit) return;
         stopClock();
         setStatus('Live search stopped — click Re-run search.', true);
       });
